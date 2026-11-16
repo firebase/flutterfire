@@ -116,11 +116,10 @@ class FlutterFirebaseCrashlyticsPlugin :
         val dartBuildId = request.buildId
         val loadingUnits = request.loadingUnits
 
-        // Prefer the ELF build ID from libapp.so over the Dart VM's snapshot build ID.
-        // The firebase-crashlytics-buildtools JAR uses the ELF build ID when uploading symbols,
-        // so we must report the same ID for Crashlytics to match them (even when the snapshot
-        // build ID differs, which happens with AAB + flavor + obfuscation builds).
-        val effectiveBuildId = ElfBuildIdReader.cachedBuildId(applicationContext) ?: dartBuildId
+        val effectiveBuildId =
+            effectiveBuildId(buildIdOverride, dartBuildId) {
+              ElfBuildIdReader.cachedBuildId(applicationContext)
+            }
         if (effectiveBuildId.isNotEmpty()) {
           FlutterFirebaseCrashlyticsInternal.setFlutterBuildId(effectiveBuildId)
         }
@@ -215,6 +214,12 @@ class FlutterFirebaseCrashlyticsPlugin :
     }
   }
 
+  override fun setBuildIdOverride(buildId: String?, callback: (Result<Unit>) -> Unit) {
+    // Update synchronously so a subsequent or concurrent recordError on cachedThreadPool sees it.
+    buildIdOverride = buildId?.takeIf { it.isNotEmpty() }
+    callback(Result.success(Unit))
+  }
+
   private fun <T> handleFailure(callback: (Result<T>) -> Unit, exception: Exception?) {
     val message = exception?.message ?: "An unknown error occurred"
     callback(Result.failure(PigeonFlutterError("firebase_crashlytics", message, null)))
@@ -295,6 +300,31 @@ class FlutterFirebaseCrashlyticsPlugin :
 
     /** Where the ELF build ID is read at startup. */
     @VisibleForTesting internal var buildIdExecutor: Executor = cachedThreadPool
+
+    /**
+     * Build ID override shared across all Flutter engines and Dart isolates in this process, set by
+     * `FirebaseCrashlytics.setBuildIdOverride`.
+     */
+    @VisibleForTesting @Volatile internal var buildIdOverride: String? = null
+
+    /**
+     * Picks the build ID to report with a Dart error.
+     *
+     * An app-provided, non-empty [buildIdOverride] wins: the app sets it when the running Dart code
+     * did not come from the installed libapp.so (e.g. a code-push patch), so the ELF build ID would
+     * point Crashlytics at the wrong symbols. [elfBuildId] is only read when there is no override.
+     *
+     * Otherwise, prefer the ELF build ID from libapp.so over the Dart VM's snapshot build ID. The
+     * firebase-crashlytics-buildtools JAR uses the ELF build ID when uploading symbols, so we must
+     * report the same ID for Crashlytics to match them (even when the snapshot build ID differs,
+     * which happens with AAB + flavor + obfuscation builds).
+     */
+    @VisibleForTesting
+    internal fun effectiveBuildId(
+        buildIdOverride: String?,
+        dartBuildId: String,
+        elfBuildId: () -> String?
+    ): String = buildIdOverride?.takeIf { it.isNotEmpty() } ?: elfBuildId() ?: dartBuildId
 
     private fun readCrashlyticsDataCollectionEnabledFromManifest(
         applicationContext: Context

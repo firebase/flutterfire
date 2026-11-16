@@ -373,6 +373,8 @@ interface FirebaseCrashlyticsHostApi {
 
   fun setCustomKey(key: String, value: String, callback: (Result<Unit>) -> Unit)
 
+  fun setBuildIdOverride(buildId: String?, callback: (Result<Unit>) -> Unit)
+
   companion object {
     /** The codec used by FirebaseCrashlyticsHostApi. */
     val codec: MessageCodec<Any?> by lazy { GeneratedAndroidFirebaseCrashlyticsPigeonCodec() }
@@ -600,6 +602,29 @@ interface FirebaseCrashlyticsHostApi {
             val keyArg = args[0] as String
             val valueArg = args[1] as String
             api.setCustomKey(keyArg, valueArg) { result: Result<Unit> ->
+              val error = result.exceptionOrNull()
+              if (error != null) {
+                reply.reply(GeneratedAndroidFirebaseCrashlyticsPigeonUtils.wrapError(error))
+              } else {
+                reply.reply(GeneratedAndroidFirebaseCrashlyticsPigeonUtils.wrapResult(null))
+              }
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel =
+            BasicMessageChannel<Any?>(
+                binaryMessenger,
+                "dev.flutter.pigeon.firebase_crashlytics_platform_interface.FirebaseCrashlyticsHostApi.setBuildIdOverride$separatedMessageChannelSuffix",
+                codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val buildIdArg = args[0] as String?
+            api.setBuildIdOverride(buildIdArg) { result: Result<Unit> ->
               val error = result.exceptionOrNull()
               if (error != null) {
                 reply.reply(GeneratedAndroidFirebaseCrashlyticsPigeonUtils.wrapError(error))

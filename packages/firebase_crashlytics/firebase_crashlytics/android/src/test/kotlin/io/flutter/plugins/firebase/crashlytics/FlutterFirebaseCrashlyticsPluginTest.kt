@@ -17,6 +17,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +67,7 @@ class FlutterFirebaseCrashlyticsPluginTest {
 
   @Before
   fun setUp() {
+    FlutterFirebaseCrashlyticsPlugin.buildIdOverride = null
     ElfBuildIdReader.clearCachedBuildId()
     nativeLibraryDir = folder.newFolder("lib")
     FileOutputStream(File(nativeLibraryDir, "libapp.so")).use {
@@ -84,6 +86,7 @@ class FlutterFirebaseCrashlyticsPluginTest {
 
   @After
   fun tearDown() {
+    FlutterFirebaseCrashlyticsPlugin.buildIdOverride = null
     FlutterFirebaseCrashlyticsPlugin.buildIdExecutor = defaultBuildIdExecutor
     ElfBuildIdReader.clearCachedBuildId()
   }
@@ -146,5 +149,66 @@ class FlutterFirebaseCrashlyticsPluginTest {
     assertNull(ElfBuildIdReader.cachedBuildId(context))
 
     assertEquals(lookups, context.applicationInfoThreads.size)
+  }
+
+  @Test
+  fun setBuildIdOverride_persistsAcrossPluginInstancesAndClearsWithNullOrEmpty() {
+    val firstEnginePlugin = FlutterFirebaseCrashlyticsPlugin()
+    val secondEnginePlugin = FlutterFirebaseCrashlyticsPlugin()
+    val context = RecordingContext(nativeLibraryDir)
+
+    firstEnginePlugin.setBuildIdOverride("patch-build-id") { result ->
+      assertTrue(result.isSuccess)
+    }
+    assertEquals("patch-build-id", FlutterFirebaseCrashlyticsPlugin.buildIdOverride)
+    assertEquals(
+        "patch-build-id",
+        FlutterFirebaseCrashlyticsPlugin.effectiveBuildId(
+            FlutterFirebaseCrashlyticsPlugin.buildIdOverride, "dart-snapshot-id") {
+              ElfBuildIdReader.cachedBuildId(context)
+            })
+
+    secondEnginePlugin.setBuildIdOverride("") { result -> assertTrue(result.isSuccess) }
+    assertNull(FlutterFirebaseCrashlyticsPlugin.buildIdOverride)
+    assertEquals(
+        ElfBuildIdReaderTest.hexWithFirstByte(0x42.toByte()),
+        FlutterFirebaseCrashlyticsPlugin.effectiveBuildId(
+            FlutterFirebaseCrashlyticsPlugin.buildIdOverride, "dart-snapshot-id") {
+              ElfBuildIdReader.cachedBuildId(context)
+            })
+
+    firstEnginePlugin.setBuildIdOverride("patch-build-id") { result ->
+      assertTrue(result.isSuccess)
+    }
+    secondEnginePlugin.setBuildIdOverride(null) { result -> assertTrue(result.isSuccess) }
+    assertNull(FlutterFirebaseCrashlyticsPlugin.buildIdOverride)
+  }
+
+  @Test
+  fun effectiveBuildId_prefersTheOverrideWithoutReadingLibapp() {
+    var elfReads = 0
+    val buildId =
+        FlutterFirebaseCrashlyticsPlugin.effectiveBuildId("patch", "dart") {
+          elfReads++
+          "elf"
+        }
+
+    assertEquals("patch", buildId)
+    assertEquals(0, elfReads)
+  }
+
+  @Test
+  fun effectiveBuildId_prefersTheElfBuildIdWithoutAnOverride() {
+    assertEquals("elf", FlutterFirebaseCrashlyticsPlugin.effectiveBuildId(null, "dart") { "elf" })
+  }
+
+  @Test
+  fun effectiveBuildId_treatsEmptyOverrideAsUnset() {
+    assertEquals("elf", FlutterFirebaseCrashlyticsPlugin.effectiveBuildId("", "dart") { "elf" })
+  }
+
+  @Test
+  fun effectiveBuildId_fallsBackToTheDartBuildId() {
+    assertEquals("dart", FlutterFirebaseCrashlyticsPlugin.effectiveBuildId(null, "dart") { null })
   }
 }
