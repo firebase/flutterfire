@@ -247,6 +247,17 @@ void main() {
         final result = await customRegionCallable();
         expect(result.data, equals('europe-west1'));
       });
+
+      test('accepts a custom domain', () async {
+        final instance = FirebaseFunctions.instanceFor(
+          region:
+              'https://us-central1-flutterfire-e2e-tests.cloudfunctions.net',
+        );
+        final result = await instance.httpsCallable(
+          kTestFunctionDefaultRegion,
+        )({'testTimeout': '1000'});
+        expect(result.data, {'timeLimit': 'exceeded'});
+      });
     });
 
     group('HttpsCallableOptions', () {
