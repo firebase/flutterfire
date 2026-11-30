@@ -533,7 +533,7 @@ void main() {
         });
 
         test(
-          'fails with missing-email or missing-password if either is empty',
+          'fails with a FirebaseAuthException if the email or password is empty',
           () async {
             await expectLater(
               FirebaseAuth.instance.createUserWithEmailAndPassword(
@@ -544,7 +544,7 @@ void main() {
                 isA<FirebaseAuthException>().having(
                   (e) => e.code,
                   'code',
-                  'missing-email',
+                  'unknown',
                 ),
               ),
             );
@@ -557,7 +557,7 @@ void main() {
                 isA<FirebaseAuthException>().having(
                   (e) => e.code,
                   'code',
-                  'missing-password',
+                  'unknown',
                 ),
               ),
             );
@@ -628,18 +628,22 @@ void main() {
           }
         });
 
-        test('fails with missing-email if the email is empty', () async {
-          await expectLater(
-            FirebaseAuth.instance.sendPasswordResetEmail(email: ''),
-            throwsA(
-              isA<FirebaseAuthException>().having(
-                (e) => e.code,
-                'code',
-                'missing-email',
+        test(
+          'fails with a FirebaseAuthException if the email is empty',
+          () async {
+            await expectLater(
+              FirebaseAuth.instance.sendPasswordResetEmail(email: ''),
+              throwsA(
+                isA<FirebaseAuthException>().having(
+                  (e) => e.code,
+                  'code',
+                  'unknown',
+                ),
               ),
-            ),
-          );
-        }, skip: kIsWeb || defaultTargetPlatform != TargetPlatform.android);
+            );
+          },
+          skip: kIsWeb || defaultTargetPlatform != TargetPlatform.android,
+        );
       }, skip: !kIsWeb && Platform.isWindows);
 
       group('sendSignInLinkToEmail()', () {
@@ -958,7 +962,7 @@ void main() {
         });
 
         test(
-          'throws missing-email or missing-password if either is empty',
+          'throws a FirebaseAuthException if the email or password is empty',
           () async {
             await expectLater(
               FirebaseAuth.instance.signInWithEmailAndPassword(
@@ -969,7 +973,7 @@ void main() {
                 isA<FirebaseAuthException>().having(
                   (e) => e.code,
                   'code',
-                  'missing-email',
+                  'unknown',
                 ),
               ),
             );
@@ -982,7 +986,7 @@ void main() {
                 isA<FirebaseAuthException>().having(
                   (e) => e.code,
                   'code',
-                  'missing-password',
+                  'unknown',
                 ),
               ),
             );

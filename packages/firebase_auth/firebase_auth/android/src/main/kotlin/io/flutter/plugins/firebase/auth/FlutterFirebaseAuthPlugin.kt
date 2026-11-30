@@ -188,9 +188,7 @@ class FlutterFirebaseAuthPlugin :
         try {
           getAuthFromPigeon(app).createUserWithEmailAndPassword(email, password)
         } catch (e: IllegalArgumentException) {
-          callback(
-              Result.failure(
-                  FlutterFirebaseAuthPluginException.emptyEmailOrPassword(e, email, password)))
+          callback(Result.failure(FlutterFirebaseAuthPluginException.parserExceptionToFlutter(e)))
           return
         }
     task.addOnCompleteListener { completed -> completeAuthResult(completed, callback) }
@@ -240,9 +238,7 @@ class FlutterFirebaseAuthPlugin :
         try {
           getAuthFromPigeon(app).signInWithEmailAndPassword(email, password)
         } catch (e: IllegalArgumentException) {
-          callback(
-              Result.failure(
-                  FlutterFirebaseAuthPluginException.emptyEmailOrPassword(e, email, password)))
+          callback(Result.failure(FlutterFirebaseAuthPluginException.parserExceptionToFlutter(e)))
           return
         }
     task.addOnCompleteListener { completed -> completeAuthResult(completed, callback) }
@@ -328,8 +324,7 @@ class FlutterFirebaseAuthPlugin :
                 email, PigeonParser.getActionCodeSettings(actionCodeSettings))
           }
         } catch (e: IllegalArgumentException) {
-          callback(
-              Result.failure(FlutterFirebaseAuthPluginException.emptyEmailOrPassword(e, email)))
+          callback(Result.failure(FlutterFirebaseAuthPluginException.parserExceptionToFlutter(e)))
           return
         }
     task.addOnCompleteListener { completed -> completeVoid(completed, callback) }
