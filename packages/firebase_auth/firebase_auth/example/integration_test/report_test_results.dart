@@ -9,41 +9,50 @@ import 'package:test_api/hooks.dart' show TestHandle;
 
 bool _reportTestResultsRegistered = false;
 
-/// Records every executed test via the package:test lifecycle (plain `test()`
-/// declarations never reach the binding's `results` map - only `testWidgets`
-/// does) and publishes them through
-/// [IntegrationTestWidgetsFlutterBinding.reportData], the only channel that
-/// crosses the wire on web.
+/// Bridges plain `test()` verdicts into [IntegrationTestWidgetsFlutterBinding]
+/// so `flutter drive` receives accurate pass/fail results on web.
 ///
-/// A second call would register another [setUp] and report each test twice.
+/// [IntegrationTestWidgetsFlutterBinding] only records failures reported via
+/// `flutter_test`'s `reportTestException` hook, which `testWidgets` triggers
+/// and plain `test()` never does. Because `package:test_api` runs
+/// `tearDownAll` callbacks in reverse registration (LIFO) order, registering
+/// `tearDownAll` here after `ensureInitialized()` populates `binding.results`
+/// right before the binding's own `tearDownAll` computes `allTestsPassed` from
+/// `failureMethodsDetails`.
+///
+/// A second call (a suite importing two entrypoints that both call this)
+/// would register another [setUp] and report each test twice.
 void reportTestResultsToDriver(IntegrationTestWidgetsFlutterBinding binding) {
   if (_reportTestResultsRegistered) {
     return;
   }
   _reportTestResultsRegistered = true;
-  final executed = <String>[];
-  setUp(() {
-    executed.add(TestHandle.current.name);
-  });
+  final executed = <TestHandle>[];
+  setUp(() => executed.add(TestHandle.current));
   tearDownAll(() {
-    // `TestHandle.current.name` is the full name, prefixed with the enclosing
-    // group names, while `binding.results` is keyed by the bare `testWidgets`
-    // description - so match a failed entry on the suffix as well as on
-    // equality, otherwise no grouped test could ever be marked failed.
-    final failures = <String>[
-      for (final entry in binding.results.entries)
-        if (entry.value is Failure) entry.key,
-    ];
-    bool didFail(String name) => failures.any(
-      (failure) => name == failure || name.endsWith(' $failure'),
-    );
-
-    binding.reportData ??= <String, dynamic>{};
-    binding.reportData!['testResults'] = <String, String>{
-      // Plain test() failures are not individually attributable here, but they
-      // fail the run as a whole via allTestsPassed; testWidgets failures are
-      // attributed from the binding's results map.
-      for (final name in executed) name: didFail(name) ? 'failed' : 'success',
-    };
+    if (executed.isEmpty && binding.failureMethodsDetails.isEmpty) {
+      binding.results['(suite)'] = Failure(
+        '(suite)',
+        'No tests were executed.',
+      );
+      return;
+    }
+    for (final test in executed) {
+      if (test.shouldBeDone) {
+        binding.results[test.name] ??= 'success';
+        continue;
+      }
+      final alreadyRecorded = binding.results.entries.any(
+        (e) =>
+            e.value is Failure &&
+            (test.name == e.key || test.name.endsWith(' ${e.key}')),
+      );
+      if (!alreadyRecorded) {
+        binding.results[test.name] = Failure(
+          test.name,
+          'Test failed; see the browser console dump in the flutter drive log.',
+        );
+      }
+    }
   });
 }

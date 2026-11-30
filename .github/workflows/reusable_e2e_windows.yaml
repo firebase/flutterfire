@@ -153,7 +153,7 @@ jobs:
         run: |
           cd ./.github/workflows/scripts
           function Invoke-Drive {
-            firebase emulators:exec --project flutterfire-e2e-tests "cd ../../../$env:PACKAGE_PATH/example && flutter drive --target=.\$env:TEST_TARGET --driver=.\test_driver\integration_test.dart -d windows --verbose" 2>&1 | Tee-Object -FilePath output.log
+            firebase emulators:exec --project flutterfire-e2e-tests "cd ../../../$env:PACKAGE_PATH/example && flutter drive --target=.\$env:TEST_TARGET --driver=$env:GITHUB_WORKSPACE\tests\test_driver\integration_test.dart -d windows --verbose" 2>&1 | Tee-Object -FilePath output.log
             $script:exitCode = $LASTEXITCODE
             $script:output = Get-Content output.log -Raw
           }
@@ -176,7 +176,7 @@ jobs:
         run: |
           cd $env:PACKAGE_PATH/example
           function Invoke-Drive {
-            flutter drive --target=.\$env:TEST_TARGET --driver=.\test_driver\integration_test.dart -d windows --dart-define=CI=true --verbose 2>&1 | Tee-Object -FilePath output.log
+            flutter drive --target=.\$env:TEST_TARGET --driver=$env:GITHUB_WORKSPACE\tests\test_driver\integration_test.dart -d windows --dart-define=CI=true --verbose 2>&1 | Tee-Object -FilePath output.log
             $script:exitCode = $LASTEXITCODE
             $script:output = Get-Content output.log -Raw
           }

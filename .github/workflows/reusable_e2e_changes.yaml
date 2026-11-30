@@ -102,7 +102,6 @@ jobs:
               - '${{ inputs.package-path }}/pubspec.yaml'
               - '${{ inputs.platform-interface-package && format('packages/*/{0}/**', inputs.platform-interface-package) || 'packages/__none__/**' }}'
               - '${{ inputs.package-path }}/example/integration_test/**'
-              - '${{ inputs.package-path }}/example/test_driver/**'
               - '${{ inputs.package-path }}/example/lib/**'
               - '${{ inputs.package-path }}/example/pubspec.yaml'
               - '.github/workflows/reusable_e2e_*.yaml'
@@ -125,9 +124,13 @@ jobs:
               - '${{ inputs.package-path }}/example/macos/**'
             web:
               - *shared
+              # The `flutter drive` entrypoint shared by every e2e app (tests/).
+              - 'tests/test_driver/**'
               - '${{ inputs.web-package && format('packages/*/{0}/**', inputs.web-package) || 'packages/__none__/**' }}'
               - '${{ inputs.package-path }}/example/web/**'
             windows:
               - *shared
+              # Also the `flutter drive -d windows` entrypoint (reusable_e2e_windows.yaml).
+              - 'tests/test_driver/**'
               - '${{ inputs.package-path }}/windows/**'
               - '${{ inputs.package-path }}/example/windows/**'
