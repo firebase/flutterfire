@@ -187,7 +187,7 @@ class FlutterFirebaseAuthPlugin :
     val task =
         try {
           getAuthFromPigeon(app).createUserWithEmailAndPassword(email, password)
-        } catch (e: IllegalArgumentException) {
+        } catch (e: Exception) {
           callback(Result.failure(FlutterFirebaseAuthPluginException.parserExceptionToFlutter(e)))
           return
         }
@@ -237,7 +237,7 @@ class FlutterFirebaseAuthPlugin :
     val task =
         try {
           getAuthFromPigeon(app).signInWithEmailAndPassword(email, password)
-        } catch (e: IllegalArgumentException) {
+        } catch (e: Exception) {
           callback(Result.failure(FlutterFirebaseAuthPluginException.parserExceptionToFlutter(e)))
           return
         }
@@ -323,7 +323,7 @@ class FlutterFirebaseAuthPlugin :
             firebaseAuth.sendPasswordResetEmail(
                 email, PigeonParser.getActionCodeSettings(actionCodeSettings))
           }
-        } catch (e: IllegalArgumentException) {
+        } catch (e: Exception) {
           callback(Result.failure(FlutterFirebaseAuthPluginException.parserExceptionToFlutter(e)))
           return
         }
