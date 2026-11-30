@@ -153,18 +153,15 @@ void main() {
         skip: !kIsWeb,
       );
 
-      test(
-        '[HttpsCallableResult.data] should return Map<String, dynamic> type for returned objects',
-        () async {
-          HttpsCallable callable = FirebaseFunctions.instance.httpsCallable(
-            kTestMapConvertType,
-          );
+      test('[HttpsCallableResult.data] should return Map<String, dynamic> type for returned objects', () async {
+        HttpsCallable callable = FirebaseFunctions.instance.httpsCallable(
+          kTestMapConvertType,
+        );
 
-          var result = await callable();
+        var result = await callable();
 
-          expect(result.data, isA<Map<String, dynamic>>());
-        },
-      );
+        expect(result.data, isA<Map<String, dynamic>>());
+      });
 
       test('can be called using an String url', () async {
         final localhostMapped = kIsWeb || !Platform.isAndroid
@@ -253,9 +250,9 @@ void main() {
           region:
               'https://us-central1-flutterfire-e2e-tests.cloudfunctions.net',
         );
-        final result = await instance.httpsCallable(
-          kTestFunctionDefaultRegion,
-        )({'testTimeout': '1000'});
+        final result = await instance.httpsCallable(kTestFunctionDefaultRegion)(
+          {'testTimeout': '1000'},
+        );
         expect(result.data, {'timeLimit': 'exceeded'});
       });
     });
@@ -272,9 +269,8 @@ void main() {
           );
           try {
             await timeoutCallable({
-              'testTimeout': const Duration(
-                seconds: 6,
-              ).inMilliseconds.toString(),
+              'testTimeout': const Duration(seconds: 6).inMilliseconds
+                  .toString(),
             });
             fail('Should have thrown');
           } on FirebaseFunctionsException catch (e) {
@@ -578,9 +574,8 @@ void main() {
 
         timeoutCallable
             .stream({
-              'testTimeout': const Duration(
-                seconds: 6,
-              ).inMilliseconds.toString(),
+              'testTimeout': const Duration(seconds: 6).inMilliseconds
+                  .toString(),
             })
             .listen(
               (data) {
@@ -611,9 +606,8 @@ void main() {
 
         timeoutCallable
             .stream({
-              'testTimeout': const Duration(
-                seconds: 6,
-              ).inMilliseconds.toString(),
+              'testTimeout': const Duration(seconds: 6).inMilliseconds
+                  .toString(),
             })
             .listen(
               (data) {
