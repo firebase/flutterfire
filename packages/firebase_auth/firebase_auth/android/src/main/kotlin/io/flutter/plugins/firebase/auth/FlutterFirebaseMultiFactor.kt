@@ -20,9 +20,6 @@ class FlutterFirebaseMultiFactor : MultiFactorUserHostApi, MultiFactoResolverHos
     val currentUser =
         FlutterFirebaseAuthUser.getCurrentUserFromPigeon(app)
             ?: throw FirebaseNoSignedInUserException("No user is signed in")
-    // Do not cache the MultiFactor per uid. It belongs to a specific FirebaseUser instance, so a
-    // cached one becomes stale when the same user signs in again after the session ended without
-    // an explicit signOut() (e.g. the session was revoked after unenrolling a factor).
     return currentUser.multiFactor
   }
 
