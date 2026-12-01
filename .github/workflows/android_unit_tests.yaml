@@ -34,7 +34,7 @@ jobs:
           node: 'false'
           bootstrap-scope: 'tests'
       - name: Gradle cache
-        uses: gradle/actions/setup-gradle@90ddb51e90a5fd9ba75f40cf85156b7b41bf76a3
+        uses: gradle/actions/setup-gradle@c0152e9a6b68fc2b5c1f256331f2e8f82b68ad62
       - name: Robolectric android-all cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
