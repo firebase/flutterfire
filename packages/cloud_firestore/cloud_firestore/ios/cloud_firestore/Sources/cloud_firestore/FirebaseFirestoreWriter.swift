@@ -27,15 +27,16 @@ class FirebaseFirestoreWriter: FlutterStandardWriter {
       return
     }
     if let number = value as? NSNumber {
-      if number == NSNumber(value: Double.infinity) {
+      let d = number.doubleValue
+      if d == .infinity {
         writeByte(FirestoreDataType.infinity.rawValue)
         return
       }
-      if number == NSNumber(value: -Double.infinity) {
+      if d == -.infinity {
         writeByte(FirestoreDataType.negativeInfinity.rawValue)
         return
       }
-      if number.description.lowercased() == "nan" {
+      if d.isNaN {
         writeByte(FirestoreDataType.nan.rawValue)
         return
       }
