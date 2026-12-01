@@ -158,10 +158,11 @@ class TotpMultiFactorGeneratorWeb extends TotpMultiFactorGeneratorPlatform {
   @override
   Future<TotpSecretPlatform> generateSecret(MultiFactorSession session) async {
     final _webMultiFactorSession = session as MultiFactorSessionWeb;
-    final _webSecret =
-        await multi_factor_interop.TotpMultiFactorGenerator.generateSecret(
-          _webMultiFactorSession.webSession,
-        );
+    final _webSecret = await guardAuthExceptions(
+      () => multi_factor_interop.TotpMultiFactorGenerator.generateSecret(
+        _webMultiFactorSession.webSession,
+      ),
+    );
 
     return TotpSecretWeb(
       _webSecret,
