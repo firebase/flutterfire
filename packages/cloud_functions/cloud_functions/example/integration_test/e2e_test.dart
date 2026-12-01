@@ -248,6 +248,11 @@ void main() {
         expect(result.data, equals('europe-west1'));
       });
 
+      // This test deliberately targets the live deployed function rather than
+      // the Functions emulator used by the rest of this file. The emulator is
+      // reached by swapping the host for localhost, which would bypass the
+      // custom-domain code path entirely; only a real https:// host exercises
+      // it.
       test('accepts a custom domain', () async {
         final instance = FirebaseFunctions.instanceFor(
           region:
