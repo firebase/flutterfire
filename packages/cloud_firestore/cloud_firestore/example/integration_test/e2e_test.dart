@@ -26,6 +26,7 @@ import 'timestamp_e2e.dart';
 import 'transaction_e2e.dart';
 import 'vector_value_e2e.dart';
 import 'web_snapshot_listeners.dart';
+import 'windows_snapshot_release_e2e.dart';
 import 'write_batch_e2e.dart';
 
 bool kUseFirestoreEmulator = true;
@@ -76,6 +77,7 @@ void main() {
     runLoadBundleTests();
     runReinitializeCoreTests();
     runWebSnapshotListenersTests();
+    runWindowsSnapshotReleaseTests();
     if (defaultTargetPlatform != TargetPlatform.windows) {
       runSecondDatabaseTests();
     }
