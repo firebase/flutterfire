@@ -115,7 +115,8 @@ jobs:
       TEST_TARGET: ${{ inputs.test-target }}
       NATIVE_CONFIG_ARGS: ${{ inputs.native-config-args }}
       INFO_PLIST_OVERRIDES: ${{ inputs.info-plist-overrides }}
-    # 50 (SPM build may run twice) + 13 + 55 + setup, crash dump, and cache save.
+    # Build Application is capped at 25 (the SPM retry stays inside that step),
+    # Ensure Simulator Ready at 13, E2E at 55, plus setup and the failure crash dump.
     timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 130 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

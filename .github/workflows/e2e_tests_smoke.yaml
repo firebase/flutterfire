@@ -204,7 +204,8 @@ jobs:
     permissions:
       contents: read
     runs-on: xcode-27
-    # 50 (SPM build may run twice) + 13 + 85 + setup, crash dump, and cache save.
+    # Build Application is capped at 25 (the SPM retry stays inside that step),
+    # Ensure Simulator Ready at 13, E2E at 85, plus setup and the failure crash dump.
     timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 160 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
