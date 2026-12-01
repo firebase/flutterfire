@@ -204,7 +204,8 @@ jobs:
     permissions:
       contents: read
     runs-on: xcode-27
-    timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 60 }}
+    # 50 (SPM build may run twice) + 13 + 85 + setup, crash dump, and cache save.
+    timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 160 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup-flutterfire
@@ -290,13 +291,18 @@ jobs:
         working-directory: ./.github/workflows/scripts
         # Covers booting the emulator suite as well as the tests themselves, since
         # `emulators:exec` now owns both.
-        # Fits one cold (15 min) and two warm (10 min) alarm-bounded test
-        # attempts plus one simulator recycle, matching reusable_e2e_ios.yaml.
-        timeout-minutes: 45
+        # ~2 min emulator boot + 20 + 1.5 log show + 20 + up to 11 recycle + 20
+        # ≈ 74.5 min. Longer than the reusable_e2e_ios.yaml step.
+        timeout-minutes: 85
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
           STORAGE_EMULATOR_DEBUG: 'true'
           TEST_TARGET: integration_test/core_shard_test.dart
+          # Last six passing main runs: 660, 672, 684, 722, 800, 821s
+          # (300–554s of Xcode build still inside flutter test). 1200 > 821.
+          FLUTTER_TEST_ALARM_SECONDS: '1200'
+          FLUTTER_TEST_RETRY_ALARM_SECONDS: '1200'
+          FLUTTER_TEST_FINAL_ALARM_SECONDS: '1200'
         run: |
           # `emulators:exec` boots the suite, runs the command and tears the suite
           # down, exiting with the command's exit code. The retry script decides
