@@ -6,6 +6,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart';
 import 'package:firebase_messaging_platform_interface/src/method_channel/method_channel_messaging.dart';
+import 'package:firebase_messaging_platform_interface/src/pigeon/messages.pigeon.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,7 @@ import 'package:mockito/mockito.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import '../mock.dart';
+import '../pigeon/test_api.dart';
 
 void main() {
   setupFirebaseMessagingMocks();
@@ -65,7 +67,13 @@ void main() {
       // Default platform to run tests against; can be overridden for each test.
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       log.clear();
+      _HostApi.settings = _authorizedSettings;
+      TestFirebaseMessagingHostApi.setUp(_HostApi(log));
       messaging = MethodChannelFirebaseMessaging(app: app);
+    });
+
+    tearDown(() {
+      TestFirebaseMessagingHostApi.setUp(null);
     });
 
     group('$FirebaseMessagingPlatform()', () {
@@ -133,7 +141,7 @@ void main() {
       // check native method was called
       expect(log, <Matcher>[
         isMethodCall(
-          'Messaging#deleteToken',
+          'deleteToken',
           arguments: <String, dynamic>{'appName': defaultFirebaseAppName},
         ),
       ]);
@@ -159,7 +167,7 @@ void main() {
       // check native method was called
       expect(log, <Matcher>[
         isMethodCall(
-          'Messaging#getToken',
+          'getToken',
           arguments: <String, dynamic>{'appName': defaultFirebaseAppName},
         ),
       ]);
@@ -176,7 +184,7 @@ void main() {
       // check native method was called
       expect(log, <Matcher>[
         isMethodCall(
-          'Messaging#getNotificationSettings',
+          'getNotificationSettings',
           arguments: <String, dynamic>{'appName': defaultFirebaseAppName},
         ),
       ]);
@@ -185,137 +193,44 @@ void main() {
     test(
       'getNotificationSettings returns notDetermined when authorizationStatus is -1',
       () async {
-        // Override the method handler to return notDetermined (-1)
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(MethodChannelFirebaseMessaging.channel, (
-              call,
-            ) async {
-              log.add(call);
-              if (call.method == 'Messaging#getNotificationSettings') {
-                return {
-                  'authorizationStatus': -1,
-                  'alert': -1,
-                  'announcement': -1,
-                  'badge': -1,
-                  'carPlay': -1,
-                  'criticalAlert': -1,
-                  'provisional': -1,
-                  'sound': -1,
-                  'providesAppNotificationSettings': -1,
-                };
-              }
-              return <String, dynamic>{};
-            });
+        _HostApi.settings = FcmNotificationSettings(
+          authorizationStatus: -1,
+          alert: -1,
+          announcement: -1,
+          badge: -1,
+          carPlay: -1,
+          criticalAlert: -1,
+          sound: -1,
+          providesAppNotificationSettings: -1,
+        );
 
         final settings = await messaging.getNotificationSettings();
         expect(
           settings.authorizationStatus,
           equals(AuthorizationStatus.notDetermined),
         );
-
-        // Restore original handler
-        handleMethodCall((call) async {
-          log.add(call);
-          switch (call.method) {
-            case 'Messaging#deleteToken':
-            case 'Messaging#register':
-            case 'Messaging#unregister':
-            case 'Messaging#subscribeToTopic':
-            case 'Messaging#unsubscribeFromTopic':
-              return null;
-            case 'Messaging#getAPNSToken':
-            case 'Messaging#getToken':
-              return {'token': 'test_token'};
-            case 'Messaging#hasPermission':
-            case 'Messaging#requestPermission':
-            case 'Messaging#getNotificationSettings':
-              return {
-                'authorizationStatus': 1,
-                'alert': 1,
-                'announcement': 0,
-                'badge': 1,
-                'carPlay': 0,
-                'criticalAlert': 0,
-                'provisional': 0,
-                'sound': 1,
-                'providesAppNotificationSettings': 0,
-              };
-            case 'Messaging#setAutoInitEnabled':
-              return {'isAutoInitEnabled': call.arguments['enabled']};
-            case 'Messaging#deleteInstanceID':
-              return true;
-            default:
-              return <String, dynamic>{};
-          }
-        });
       },
     );
 
     test(
       'getNotificationSettings returns deniedPermanently when authorizationStatus is 3',
       () async {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(MethodChannelFirebaseMessaging.channel, (
-              call,
-            ) async {
-              log.add(call);
-              if (call.method == 'Messaging#getNotificationSettings') {
-                return {
-                  'authorizationStatus': 3,
-                  'alert': 0,
-                  'announcement': 0,
-                  'badge': 0,
-                  'carPlay': 0,
-                  'criticalAlert': 0,
-                  'provisional': 0,
-                  'sound': 0,
-                  'providesAppNotificationSettings': 0,
-                };
-              }
-              return <String, dynamic>{};
-            });
+        _HostApi.settings = FcmNotificationSettings(
+          authorizationStatus: 3,
+          alert: 0,
+          announcement: 0,
+          badge: 0,
+          carPlay: 0,
+          criticalAlert: 0,
+          sound: 0,
+          providesAppNotificationSettings: 0,
+        );
 
         final settings = await messaging.getNotificationSettings();
         expect(
           settings.authorizationStatus,
           equals(AuthorizationStatus.deniedPermanently),
         );
-
-        // Restore original handler
-        handleMethodCall((call) async {
-          log.add(call);
-          switch (call.method) {
-            case 'Messaging#deleteToken':
-            case 'Messaging#register':
-            case 'Messaging#unregister':
-            case 'Messaging#subscribeToTopic':
-            case 'Messaging#unsubscribeFromTopic':
-              return null;
-            case 'Messaging#getAPNSToken':
-            case 'Messaging#getToken':
-              return {'token': 'test_token'};
-            case 'Messaging#hasPermission':
-            case 'Messaging#requestPermission':
-            case 'Messaging#getNotificationSettings':
-              return {
-                'authorizationStatus': 1,
-                'alert': 1,
-                'announcement': 0,
-                'badge': 1,
-                'carPlay': 0,
-                'criticalAlert': 0,
-                'provisional': 0,
-                'sound': 1,
-                'providesAppNotificationSettings': 0,
-              };
-            case 'Messaging#setAutoInitEnabled':
-              return {'isAutoInitEnabled': call.arguments['enabled']};
-            case 'Messaging#deleteInstanceID':
-              return true;
-            default:
-              return <String, dynamic>{};
-          }
-        });
       },
     );
 
@@ -325,7 +240,7 @@ void main() {
       // check native method was called
       expect(log, <Matcher>[
         isMethodCall(
-          'Messaging#register',
+          'register',
           arguments: <String, dynamic>{'appName': defaultFirebaseAppName},
         ),
       ]);
@@ -340,7 +255,7 @@ void main() {
       // check native method was called
       expect(log, <Matcher>[
         isMethodCall(
-          'Messaging#register',
+          'register',
           arguments: <String, dynamic>{'appName': defaultFirebaseAppName},
         ),
       ]);
@@ -352,7 +267,7 @@ void main() {
       // check native method was called
       expect(log, <Matcher>[
         isMethodCall(
-          'Messaging#unregister',
+          'unregister',
           arguments: <String, dynamic>{'appName': defaultFirebaseAppName},
         ),
       ]);
@@ -405,7 +320,7 @@ void main() {
       // check native method was called
       expect(log, <Matcher>[
         isMethodCall(
-          'Messaging#setAutoInitEnabled',
+          'setAutoInitEnabled',
           arguments: <String, dynamic>{
             'appName': defaultFirebaseAppName,
             'enabled': true,
@@ -421,7 +336,7 @@ void main() {
       // check native method was called
       expect(log, <Matcher>[
         isMethodCall(
-          'Messaging#setAutoInitEnabled',
+          'setAutoInitEnabled',
           arguments: <String, dynamic>{
             'appName': defaultFirebaseAppName,
             'enabled': false,
@@ -449,7 +364,7 @@ void main() {
       // check native method was called
       expect(log, <Matcher>[
         isMethodCall(
-          'Messaging#subscribeToTopic',
+          'subscribeToTopic',
           arguments: <String, dynamic>{
             'appName': defaultFirebaseAppName,
             'topic': topic,
@@ -465,7 +380,7 @@ void main() {
       // check native method was called
       expect(log, <Matcher>[
         isMethodCall(
-          'Messaging#unsubscribeFromTopic',
+          'unsubscribeFromTopic',
           arguments: <String, dynamic>{
             'appName': defaultFirebaseAppName,
             'topic': topic,
@@ -488,4 +403,115 @@ class ExtendsFirebaseMessagingPlatform extends FirebaseMessagingPlatform {}
 class TestMethodChannelFirebaseMessaging
     extends MethodChannelFirebaseMessaging {
   TestMethodChannelFirebaseMessaging(FirebaseApp app) : super(app: app);
+}
+
+final FcmNotificationSettings _authorizedSettings = FcmNotificationSettings(
+  authorizationStatus: 1,
+  alert: 1,
+  announcement: 0,
+  badge: 1,
+  carPlay: 0,
+  criticalAlert: 0,
+  sound: 1,
+  providesAppNotificationSettings: 0,
+);
+
+class _HostApi implements TestFirebaseMessagingHostApi {
+  _HostApi(this.log);
+
+  final List<MethodCall> log;
+
+  static FcmNotificationSettings settings = _authorizedSettings;
+
+  void _record(String method, [Object? arguments]) {
+    log.add(MethodCall(method, arguments));
+  }
+
+  @override
+  Future<FcmRemoteMessage?> getInitialMessage(String appName) async {
+    _record('getInitialMessage', <String, dynamic>{'appName': appName});
+    return null;
+  }
+
+  @override
+  Future<void> deleteToken(String appName) async {
+    _record('deleteToken', <String, dynamic>{'appName': appName});
+  }
+
+  @override
+  Future<String?> getToken(String appName) async {
+    _record('getToken', <String, dynamic>{'appName': appName});
+    return 'test_token';
+  }
+
+  @override
+  Future<void> register(String appName) async {
+    _record('register', <String, dynamic>{'appName': appName});
+  }
+
+  @override
+  Future<void> unregister(String appName) async {
+    _record('unregister', <String, dynamic>{'appName': appName});
+  }
+
+  @override
+  Future<FcmNotificationSettings> getNotificationSettings(
+    String appName,
+  ) async {
+    _record('getNotificationSettings', <String, dynamic>{'appName': appName});
+    return settings;
+  }
+
+  @override
+  Future<FcmNotificationSettings> requestPermission(String appName) async {
+    _record('requestPermission', <String, dynamic>{'appName': appName});
+    return settings;
+  }
+
+  @override
+  Future<bool> setAutoInitEnabled(String appName, bool enabled) async {
+    _record('setAutoInitEnabled', <String, dynamic>{
+      'appName': appName,
+      'enabled': enabled,
+    });
+    return enabled;
+  }
+
+  @override
+  Future<void> subscribeToTopic(String appName, String topic) async {
+    _record('subscribeToTopic', <String, dynamic>{
+      'appName': appName,
+      'topic': topic,
+    });
+  }
+
+  @override
+  Future<void> unsubscribeFromTopic(String appName, String topic) async {
+    _record('unsubscribeFromTopic', <String, dynamic>{
+      'appName': appName,
+      'topic': topic,
+    });
+  }
+
+  @override
+  Future<void> setDeliveryMetricsExportToBigQuery(
+    String appName,
+    bool enabled,
+  ) async {
+    _record('setDeliveryMetricsExportToBigQuery', <String, dynamic>{
+      'appName': appName,
+      'enabled': enabled,
+    });
+  }
+
+  @override
+  Future<void> startBackgroundIsolate(
+    int pluginCallbackHandle,
+    int userCallbackHandle,
+  ) async {
+    _record('startBackgroundIsolate', <String, dynamic>{
+      'pluginCallbackHandle': pluginCallbackHandle,
+      'userCallbackHandle': userCallbackHandle,
+    });
+  }
 }

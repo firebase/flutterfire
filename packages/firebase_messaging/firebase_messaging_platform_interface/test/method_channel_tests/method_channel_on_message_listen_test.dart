@@ -4,6 +4,7 @@
 
 import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart';
 import 'package:firebase_messaging_platform_interface/src/method_channel/method_channel_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,20 +19,31 @@ void main() {
   test(
     'onMessage receives native messages without any other messaging call',
     () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
       final received = <RemoteMessage>[];
       final subscription = FirebaseMessagingPlatform.onMessage.stream.listen(
         received.add,
       );
       addTearDown(subscription.cancel);
+      addTearDown(
+        () =>
+            MethodChannelFirebaseMessaging.setAndroidForegroundMessageListening(
+              false,
+            ),
+      );
 
+      await MethodChannelFirebaseMessaging.setAndroidForegroundMessageListening(
+        true,
+      );
+      await pumpEventQueue();
+
+      const codec = StandardMethodCodec();
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
-            MethodChannelFirebaseMessaging.channel.name,
-            const StandardMethodCodec().encodeMethodCall(
-              const MethodCall('Messaging#onMessage', <String, dynamic>{
-                'messageId': 'foreground-message',
-              }),
-            ),
+            MethodChannelFirebaseMessaging.onMessageChannelName,
+            codec.encodeSuccessEnvelope(<String, dynamic>{
+              'messageId': 'foreground-message',
+            }),
             (_) {},
           );
       await pumpEventQueue();

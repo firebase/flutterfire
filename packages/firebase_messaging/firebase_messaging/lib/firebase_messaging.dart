@@ -6,12 +6,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart'
     show FirebasePlugin;
 import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart';
+// ignore: implementation_imports
+import 'package:firebase_messaging_platform_interface/src/method_channel/method_channel_messaging.dart';
 
 export 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart'
     show

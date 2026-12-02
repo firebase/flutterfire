@@ -51,6 +51,11 @@ android {
       targetCompatibility project.ext.javaVersion
   }
 
+  sourceSets {
+      main.java.srcDirs += 'src/main/kotlin'
+      test.java.srcDirs += 'src/test/kotlin'
+  }
+
   buildFeatures {
     buildConfig = true
   }
@@ -72,9 +77,28 @@ android {
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'androidx.localbroadcastmanager:localbroadcastmanager:1.1.0'
     implementation 'androidx.annotation:annotation:1.7.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
   }
+}
+
+// Built-in Kotlin registers this extension before the script gets here.
+// When it is off, Flutter applies the Kotlin plugin after this script.
+if (extensions.findByName("kotlin") != null) {
+    kotlin {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(project.ext.javaVersion.toString())
+        }
+    }
+} else {
+    plugins.withId("org.jetbrains.kotlin.android") {
+        kotlin {
+            compilerOptions {
+                jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(project.ext.javaVersion.toString())
+            }
+        }
+    }
 }
 
 apply from: file("./user-agent.gradle")

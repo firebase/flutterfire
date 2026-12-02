@@ -8,11 +8,13 @@ import 'dart:ui';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart';
+import 'package:firebase_messaging_platform_interface/src/pigeon/messages.pigeon.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import '../utils.dart';
+import 'fcm_conversions.dart';
 import 'utils/exception.dart';
 
 // This is the entrypoint for the background isolate. Since we can only enter
@@ -94,6 +96,10 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     _sinceMethodCallHandlersSet
       ..reset()
       ..start();
+    if (_useAndroidHost) {
+      _subscribeUngatedEvents();
+      return;
+    }
     MethodChannelFirebaseMessaging.channel.setMethodCallHandler((
       MethodCall call,
     ) async {
@@ -144,6 +150,63 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
           throw UnimplementedError('${call.method} has not been implemented');
       }
     });
+  }
+
+  static void _subscribeUngatedEvents() {
+    if (_ungatedEventsSubscribed) {
+      return;
+    }
+    // Throws synchronously when nothing has initialized the binding, so
+    // [_ensureInstance] can retry instead of leaving an uncaught stream error.
+    ServicesBinding.instance;
+    _ungatedEventsSubscribed = true;
+    _listen(onMessageOpenedAppChannelName, (event) {
+      FirebaseMessagingPlatform.onMessageOpenedApp.add(
+        RemoteMessage.fromMap(Map<String, dynamic>.from(event as Map)),
+      );
+    });
+    _listen(onTokenRefreshChannelName, (event) {
+      tokenStreamController.add(event as String);
+    });
+    _listen(onRegisteredChannelName, (event) {
+      registeredStreamController.add(event as String);
+    });
+    _listen(onUnregisteredChannelName, (event) {
+      unregisteredStreamController.add(event as String);
+    });
+  }
+
+  static void _listen(String name, void Function(dynamic event) onData) {
+    EventChannel(name).receiveBroadcastStream().listen(onData);
+  }
+
+  /// Subscribes or cancels the Android foreground [onMessage] event channel.
+  ///
+  /// The native dispatcher only delivers foreground messages to engines that
+  /// are listening, and keeps them until one is.
+  static Future<void> setAndroidForegroundMessageListening(
+    bool listening,
+  ) async {
+    if (!_useAndroidHost) {
+      return;
+    }
+    ServicesBinding.instance;
+    if (listening) {
+      if (_foregroundMessagesSubscription != null) {
+        return;
+      }
+      _foregroundMessagesSubscription = const EventChannel(onMessageChannelName)
+          .receiveBroadcastStream()
+          .listen((event) {
+            FirebaseMessagingPlatform.onMessage.add(
+              RemoteMessage.fromMap(Map<String, dynamic>.from(event as Map)),
+            );
+          });
+      return;
+    }
+    final subscription = _foregroundMessagesSubscription;
+    _foregroundMessagesSubscription = null;
+    await subscription?.cancel();
   }
 
   /// How long after the app starts using messaging a background message waits
@@ -206,6 +269,25 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     'plugins.flutter.io/firebase_messaging',
   );
 
+  static const String onMessageChannelName =
+      'plugins.flutter.io/firebase_messaging/onMessage';
+  static const String onMessageOpenedAppChannelName =
+      'plugins.flutter.io/firebase_messaging/onMessageOpenedApp';
+  static const String onTokenRefreshChannelName =
+      'plugins.flutter.io/firebase_messaging/onTokenRefresh';
+  static const String onRegisteredChannelName =
+      'plugins.flutter.io/firebase_messaging/onRegistered';
+  static const String onUnregisteredChannelName =
+      'plugins.flutter.io/firebase_messaging/onUnregistered';
+
+  static final FirebaseMessagingHostApi _hostApi = FirebaseMessagingHostApi();
+  static bool _ungatedEventsSubscribed = false;
+  // ignore: cancel_subscriptions
+  static StreamSubscription<dynamic>? _foregroundMessagesSubscription;
+
+  static bool get _useAndroidHost =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   // ignore: close_sinks, never closed
   static StreamController<String> tokenStreamController =
       StreamController<String>.broadcast();
@@ -262,6 +344,13 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   @override
   Future<RemoteMessage?> getInitialMessage() async {
     try {
+      if (_useAndroidHost) {
+        final message = await _hostApi.getInitialMessage(app.name);
+        if (message == null) {
+          return null;
+        }
+        return remoteMessageFromFcm(message);
+      }
       Map<String, dynamic>? remoteMessageMap = await channel
           .invokeMapMethod<String, dynamic>('Messaging#getInitialMessage', {
             'appName': app.name,
@@ -303,6 +392,13 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
       final CallbackHandle userHandle = PluginUtilities.getCallbackHandle(
         handler,
       )!;
+      if (_useAndroidHost) {
+        await _hostApi.startBackgroundIsolate(
+          bgHandle.toRawHandle(),
+          userHandle.toRawHandle(),
+        );
+        return;
+      }
       await channel.invokeMapMethod('Messaging#startBackgroundIsolate', {
         'pluginCallbackHandle': bgHandle.toRawHandle(),
         'userCallbackHandle': userHandle.toRawHandle(),
@@ -314,6 +410,15 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   @Deprecated('Use unregister() and onUnregistered instead.')
   Future<void> deleteToken() async {
     await _APNSTokenCheck();
+
+    if (_useAndroidHost) {
+      try {
+        await _hostApi.deleteToken(app.name);
+      } catch (e, stack) {
+        convertPlatformException(e, stack);
+      }
+      return;
+    }
 
     try {
       await channel.invokeMapMethod('Messaging#deleteToken', {
@@ -348,6 +453,14 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     String? vapidKey, // web only property
     String? serviceWorkerScriptPath, // web only property
   }) async {
+    if (_useAndroidHost) {
+      try {
+        await _hostApi.register(app.name);
+      } catch (e, stack) {
+        convertPlatformException(e, stack);
+      }
+      return;
+    }
     try {
       await channel.invokeMapMethod('Messaging#register', {
         'appName': app.name,
@@ -359,6 +472,14 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
 
   @override
   Future<void> unregister() async {
+    if (_useAndroidHost) {
+      try {
+        await _hostApi.unregister(app.name);
+      } catch (e, stack) {
+        convertPlatformException(e, stack);
+      }
+      return;
+    }
     try {
       await channel.invokeMapMethod('Messaging#unregister', {
         'appName': app.name,
@@ -375,6 +496,14 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     String? serviceWorkerScriptPath, // web only property
   }) async {
     await _APNSTokenCheck();
+
+    if (_useAndroidHost) {
+      try {
+        return await _hostApi.getToken(app.name);
+      } catch (e, stack) {
+        convertPlatformException(e, stack);
+      }
+    }
 
     try {
       Map<String, String?>? data = await channel
@@ -397,6 +526,11 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     }
 
     try {
+      if (_useAndroidHost) {
+        return notificationSettingsFromFcm(
+          await _hostApi.getNotificationSettings(app.name),
+        );
+      }
       Map<String, int>? response = await channel.invokeMapMethod<String, int>(
         'Messaging#getNotificationSettings',
         {'appName': app.name},
@@ -426,6 +560,11 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     }
 
     try {
+      if (_useAndroidHost) {
+        return notificationSettingsFromFcm(
+          await _hostApi.requestPermission(app.name),
+        );
+      }
       Map<String, int>? response = await channel.invokeMapMethod<String, int>(
         'Messaging#requestPermission',
         {
@@ -451,6 +590,14 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
 
   @override
   Future<void> setAutoInitEnabled(bool enabled) async {
+    if (_useAndroidHost) {
+      try {
+        _autoInitEnabled = await _hostApi.setAutoInitEnabled(app.name, enabled);
+      } catch (e, stack) {
+        convertPlatformException(e, stack);
+      }
+      return;
+    }
     try {
       Map<String, dynamic>? data = await channel
           .invokeMapMethod<String, dynamic>('Messaging#setAutoInitEnabled', {
@@ -505,6 +652,15 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   Future<void> subscribeToTopic(String topic) async {
     await _APNSTokenCheck();
 
+    if (_useAndroidHost) {
+      try {
+        await _hostApi.subscribeToTopic(app.name, topic);
+      } catch (e, stack) {
+        convertPlatformException(e, stack);
+      }
+      return;
+    }
+
     try {
       await channel.invokeMapMethod('Messaging#subscribeToTopic', {
         'appName': app.name,
@@ -518,6 +674,15 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   @override
   Future<void> unsubscribeFromTopic(String topic) async {
     await _APNSTokenCheck();
+
+    if (_useAndroidHost) {
+      try {
+        await _hostApi.unsubscribeFromTopic(app.name, topic);
+      } catch (e, stack) {
+        convertPlatformException(e, stack);
+      }
+      return;
+    }
 
     try {
       await channel.invokeMapMethod('Messaging#unsubscribeFromTopic', {
@@ -536,10 +701,7 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
       return;
     }
     try {
-      await channel.invokeMapMethod(
-        'Messaging#setDeliveryMetricsExportToBigQuery',
-        {'appName': app.name, 'enabled': enabled},
-      );
+      await _hostApi.setDeliveryMetricsExportToBigQuery(app.name, enabled);
     } catch (e, stack) {
       convertPlatformException(e, stack);
     }
