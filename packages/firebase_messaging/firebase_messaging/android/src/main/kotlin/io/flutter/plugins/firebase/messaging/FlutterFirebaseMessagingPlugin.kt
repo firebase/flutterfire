@@ -592,47 +592,34 @@ class FlutterFirebaseMessagingPlugin :
       name: String,
   ) {
     private val channel = EventChannel(messenger, name)
-    private val pending = ArrayDeque<Any>(EARLY_EVENT_CAPACITY)
-    private var sink: EventChannel.EventSink? = null
+    private val buffer = EarlyEventBuffer()
 
     init {
       channel.setStreamHandler(
           object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-              sink = events
-              while (pending.isNotEmpty()) {
-                events.success(pending.removeFirst())
-              }
+              buffer.onListen(events)
             }
 
             override fun onCancel(arguments: Any?) {
-              sink = null
+              buffer.onCancel()
             }
           },
       )
     }
 
     fun emit(event: Any) {
-      val current = sink
-      if (current != null) {
-        current.success(event)
-      } else {
-        if (pending.size >= EARLY_EVENT_CAPACITY) {
-          pending.removeFirst()
-        }
-        pending.addLast(event)
-      }
+      buffer.emit(event)
     }
 
     fun dispose() {
       channel.setStreamHandler(null)
-      sink = null
+      buffer.onCancel()
     }
   }
 
   companion object {
     private const val TAG = "FLTFireMsgPlugin"
-    private const val EARLY_EVENT_CAPACITY = 64
     private const val RECENTLY_LOGGED_MESSAGE_IDS_MAX_SIZE = 10
     private const val LEGACY_CHANNEL_NAME = "plugins.flutter.io/firebase_messaging"
     const val ON_MESSAGE_CHANNEL = "plugins.flutter.io/firebase_messaging/onMessage"
