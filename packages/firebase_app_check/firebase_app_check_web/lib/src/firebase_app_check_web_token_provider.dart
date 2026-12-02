@@ -5,10 +5,12 @@
 import 'package:firebase_app_check_platform_interface/firebase_app_check_platform_interface.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart'
-    show AppCheckInteropToken, AppCheckTokenProvider;
+    show AppCheckTokenProvider;
 
-/// Hands out the App Check tokens of [app] in the shape the Firebase SDKs
-/// hand each other.
+/// Hands out the App Check tokens of [app].
+///
+/// Each member forwards to the web App Check delegate, so it returns and
+/// throws what `FirebaseAppCheck` does on web.
 ///
 /// `FirebaseAppCheckWeb.registerWith` registers it as the app's
 /// [AppCheckTokenProvider]. Resolved per app through
@@ -20,24 +22,20 @@ class FirebaseAppCheckWebTokenProvider implements AppCheckTokenProvider {
   /// The app whose App Check instance supplies the token.
   final FirebaseApp app;
 
+  // Every web delegate for an app shares its activated JS instance, so this
+  // sees the activation the app did through FirebaseAppCheck.
+  FirebaseAppCheckPlatform get _appCheck =>
+      FirebaseAppCheckPlatform.instanceFor(app: app);
+
   @override
-  Future<AppCheckInteropToken?> getToken({bool limitedUse = false}) async {
-    // Every web delegate for an app shares its activated JS instance, so this
-    // sees the activation the app did through FirebaseAppCheck.
-    final appCheck = FirebaseAppCheckPlatform.instanceFor(app: app);
-    try {
-      final token = limitedUse
-          ? await appCheck.getLimitedUseToken()
-          : await appCheck.getToken(false);
-      return token == null ? null : AppCheckInteropToken(token: token);
-    } catch (error) {
-      // Before activation, and on any other failure, the plugin throws; the
-      // SDKs answer each other with the placeholder and the reason.
-      return AppCheckInteropToken.failure(switch (error) {
-        FirebaseException(:final message?) => message,
-        FirebaseException(:final code) => code,
-        _ => '$error',
-      });
-    }
-  }
+  Future<String?> getToken([bool? forceRefresh]) =>
+      _appCheck.getToken(forceRefresh ?? false);
+
+  @override
+  Future<String> getLimitedUseToken() => _appCheck.getLimitedUseToken();
+
+  // The delegate's stream is the one FirebaseAppCheck's listeners share for
+  // the app, so it lasts until the last of them all cancels.
+  @override
+  Stream<String?> get onTokenChange => _appCheck.onTokenChange;
 }

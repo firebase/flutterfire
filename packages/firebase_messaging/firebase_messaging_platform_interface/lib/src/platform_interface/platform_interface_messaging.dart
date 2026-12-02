@@ -189,13 +189,14 @@ abstract class FirebaseMessagingPlatform extends PlatformInterface {
   /// For other Firebase packages that attach the token to their own requests,
   /// as the Functions SDKs do. Unlike [register], this never prompts for
   /// notification permission. On Apple platforms it reads the token the SDK
-  /// has cached. On Android the SDK's token read returns the stored token and
-  /// registers one only when none is stored, as the Instance ID read the
-  /// native Functions SDK uses does, and the answer is `null` when the
-  /// manifest enables the installation ID
-  /// (`firebase_messaging_installation_id_enabled`), as native Functions
+  /// has cached. On Android the SDK has no read that returns only a stored
+  /// token: its token read returns the stored token, and waits for a
+  /// registration when none is stored. The Instance ID read the native
+  /// Functions SDK uses returns the stored token or nothing at once. On
+  /// Android the answer is `null` when the manifest enables the installation
+  /// ID (`firebase_messaging_installation_id_enabled`), as native Functions
   /// then sends no token. On web the token is read only when notification
-  /// permission is already granted.
+  /// permission is already granted, and one is created when none is stored.
   Future<String?> getCachedToken() {
     throw UnimplementedError('getCachedToken() is not implemented');
   }

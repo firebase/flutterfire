@@ -2,6 +2,8 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+import 'dart:async';
+
 import 'package:firebase_auth/src/registrant.dart';
 import 'package:firebase_auth_platform_interface/firebase_auth_platform_interface.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -26,6 +28,8 @@ void main() {
     () =>
         FirebaseAuthPlatform.instance = platform = _FakeFirebaseAuthPlatform(),
   );
+
+  tearDown(() => platform.close());
 
   Future<FirebaseApp> newApp() => Firebase.initializeApp(
     name: 'token-provider-${appCount++}',
@@ -70,9 +74,7 @@ void main() {
       final app = await newApp();
       platform.user = _FakeUserPlatform(platform, token: 'fresh-token');
 
-      final token = await FirebaseAuthTokenProvider(
-        app,
-      ).getIdToken(forceRefresh: true);
+      final token = await FirebaseAuthTokenProvider(app).getIdToken(true);
 
       expect(token, 'fresh-token');
       expect(platform.user!.forceRefreshRequests, [true]);
@@ -96,6 +98,41 @@ void main() {
         ),
       );
     });
+
+    test('uid is null when nobody is signed in', () async {
+      final app = await newApp();
+
+      expect(FirebaseAuthTokenProvider(app).uid, isNull);
+    });
+
+    test("uid is the signed-in user's uid", () async {
+      final app = await newApp();
+      platform.user = _FakeUserPlatform(platform, uid: 'alice');
+
+      expect(FirebaseAuthTokenProvider(app).uid, 'alice');
+    });
+
+    test(
+      'onIdTokenChange is the uid at each sign-in, token refresh and sign-out',
+      () async {
+        final app = await newApp();
+        final alice = _FakeUserPlatform(platform, uid: 'alice');
+        final uids = <String?>[];
+        final subscription = FirebaseAuthTokenProvider(
+          app,
+        ).onIdTokenChange.listen(uids.add);
+        addTearDown(subscription.cancel);
+
+        // The second event is a token refresh: the uid repeats.
+        platform.idTokens
+          ..add(alice)
+          ..add(alice)
+          ..add(null);
+        await pumpEventQueue();
+
+        expect(uids, ['alice', 'alice', null]);
+      },
+    );
   });
 }
 
@@ -118,11 +155,22 @@ class _FakeFirebaseAuthPlatform extends FirebaseAuthPlatform {
 
   @override
   UserPlatform? get currentUser => user;
+
+  final idTokens = StreamController<UserPlatform?>.broadcast();
+
+  @override
+  Stream<UserPlatform?> idTokenChanges() => idTokens.stream;
+
+  Future<void> close() => idTokens.close();
 }
 
 class _FakeUserPlatform extends UserPlatform {
-  _FakeUserPlatform(FirebaseAuthPlatform auth, {this.token, this.error})
-    : super(auth, _FakeMultiFactorPlatform(auth), _details);
+  _FakeUserPlatform(
+    FirebaseAuthPlatform auth, {
+    this.token,
+    this.error,
+    String uid = 'uid',
+  }) : super(auth, _FakeMultiFactorPlatform(auth), _detailsFor(uid));
 
   final String? token;
   final Object? error;
@@ -142,9 +190,9 @@ class _FakeMultiFactorPlatform extends MultiFactorPlatform {
   _FakeMultiFactorPlatform(super.auth);
 }
 
-final _details = InternalUserDetails(
+InternalUserDetails _detailsFor(String uid) => InternalUserDetails(
   userInfo: InternalUserInfo(
-    uid: 'uid',
+    uid: uid,
     isAnonymous: true,
     isEmailVerified: false,
   ),

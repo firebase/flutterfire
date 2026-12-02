@@ -8,7 +8,6 @@ library;
 
 export 'package:firebase_common/firebase_common.dart' show FirebaseException;
 
-export 'src/app_check_interop_token.dart';
 export 'src/constants.dart';
 export 'src/firebase.dart';
 export 'src/firebase_core_exceptions.dart';

@@ -20,7 +20,6 @@ import 'package:flutter/services.dart';
 // not for app code, which is why `firebase_core` does not re-export them.
 export 'package:firebase_core_interface/firebase_core_interface.dart'
     show
-        AppCheckInteropToken,
         AppCheckTokenProvider,
         AuthTokenProvider,
         FirebaseAppPlatform,
@@ -29,6 +28,7 @@ export 'package:firebase_core_interface/firebase_core_interface.dart'
         FirebasePlatform,
         FirebasePlugin,
         MessagingTokenProvider,
+        appCheckPlaceholderToken,
         coreNotInitialized,
         defaultFirebaseAppName,
         duplicateApp,

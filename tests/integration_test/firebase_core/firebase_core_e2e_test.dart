@@ -154,24 +154,43 @@ void main() {
           // the firebase_auth suite.
           skip: !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS,
         );
+
+        test(
+          'uid and onIdTokenChange are null when nobody is signed in',
+          () async {
+            await FirebaseAuth.instance.signOut();
+
+            expect(provider.uid, isNull);
+            // The stream starts with the current state.
+            expect(await provider.onIdTokenChange.first, isNull);
+          },
+        );
+
+        test(
+          "uid and onIdTokenChange are the signed-in user's uid",
+          () async {
+            final credential = await FirebaseAuth.instance.signInAnonymously();
+            final uid = credential.user!.uid;
+
+            expect(provider.uid, uid);
+            expect(await provider.onIdTokenChange.first, uid);
+          },
+          // The unsigned macOS test app cannot sign in, see above.
+          skip: !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS,
+        );
       });
 
       group('AppCheckTokenProvider', () {
-        test(
-          'getToken answers with the placeholder before activation',
-          () async {
-            // App Check is linked but never activated in this app, so the
-            // plugin can't produce a token; the provider answers the way the
-            // SDKs answer each other, with the placeholder and the reason.
-            final answer = await defaultApp
-                .getService<AppCheckTokenProvider>()!
-                .getToken();
-
-            expect(answer, isNotNull);
-            expect(answer!.token, AppCheckInteropToken.placeholderToken);
-            expect(answer.error, isNotNull);
-          },
-        );
+        test('getToken throws before activation', () async {
+          // App Check is linked but never activated in this app, so the
+          // plugin can't produce a token; the provider fails the way
+          // FirebaseAppCheck.getToken does, and the consumer decides what to
+          // send instead.
+          await expectLater(
+            defaultApp.getService<AppCheckTokenProvider>()!.getToken(),
+            throwsA(isA<Exception>()),
+          );
+        });
 
         test('stays the same provider once the app uses FirebaseAppCheck', () {
           // Using App Check after the provider exists must not replace it.

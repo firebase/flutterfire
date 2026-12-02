@@ -216,9 +216,10 @@ public class FlutterFirebaseMessagingPlugin
   private Task<Map<String, Object>> getCachedToken() {
     // An app that sends to the installation ID must not get a legacy token: fetching one creates a
     // second registration and FCM rejects sends to the installation ID, so native Functions sends
-    // no token for such apps. Otherwise the SDK has no read that returns only a stored token:
-    // getToken() returns the stored token when it is valid and registers one otherwise, as the
-    // Instance ID read native Functions uses does. Neither asks for notification permission.
+    // no token for such apps. Otherwise the Messaging SDK has no public read that returns only a
+    // stored token: getToken(), which this plugin awaits, waits for a registration when nothing is
+    // stored. The Instance ID read native Functions uses is different: it returns the stored token
+    // or null at once and only starts a background sync. Neither asks for notification permission.
     if (installationIdEnabled(ContextHolder.getApplicationContext())) {
       Map<String, Object> noToken = new HashMap<>();
       noToken.put("token", null);

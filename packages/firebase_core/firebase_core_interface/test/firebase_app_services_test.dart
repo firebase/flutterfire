@@ -2,6 +2,8 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+import 'dart:convert';
+
 import 'package:firebase_core_interface/firebase_core_interface.dart';
 import 'package:test/test.dart';
 
@@ -52,7 +54,13 @@ class _Unknown implements FirebaseService {}
 
 class _AuthTokens implements AuthTokenProvider {
   @override
-  Future<String?> getIdToken({bool forceRefresh = false}) async => 'id-token';
+  Future<String?> getIdToken([bool forceRefresh = false]) async => 'id-token';
+
+  @override
+  String? get uid => 'uid';
+
+  @override
+  Stream<String?> get onIdTokenChange => Stream.value(uid);
 }
 
 const _options = FirebaseOptions(
@@ -144,30 +152,10 @@ void main() {
     });
   });
 
-  group('AppCheckInteropToken', () {
-    test('failure carries the placeholder and the reason', () {
-      const answer = AppCheckInteropToken.failure('not activated');
-
-      expect(answer.token, AppCheckInteropToken.placeholderToken);
-      expect(answer.error, 'not activated');
-    });
-
-    test('is a value', () {
-      expect(
-        const AppCheckInteropToken(token: 'token'),
-        const AppCheckInteropToken(token: 'token'),
-      );
-      expect(
-        const AppCheckInteropToken(token: 'token'),
-        isNot(const AppCheckInteropToken.failure('error')),
-      );
-    });
-
-    test('does not print the token', () {
-      expect(
-        const AppCheckInteropToken(token: 'secret').toString(),
-        isNot(contains('secret')),
-      );
-    });
+  test('appCheckPlaceholderToken is the error payload the SDKs send', () {
+    expect(
+      utf8.decode(base64.decode(appCheckPlaceholderToken)),
+      '{"error":"UNKNOWN_ERROR"}',
+    );
   });
 }

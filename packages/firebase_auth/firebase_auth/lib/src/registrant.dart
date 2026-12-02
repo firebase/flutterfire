@@ -26,7 +26,12 @@ class FirebaseAuthRegistrant {
   }
 }
 
-/// Hands out the ID token of the user signed in to [FirebaseAuth] for [app].
+/// Hands out the ID token and uid of the user signed in to [FirebaseAuth] for
+/// [app].
+///
+/// [getIdToken] and [uid] forward to the [User] member of the same name, and
+/// [onIdTokenChange] to [FirebaseAuth.idTokenChanges], so each returns and
+/// throws what that member does.
 ///
 /// Resolved per app through `app.getService<AuthTokenProvider>()`; not for
 /// app code.
@@ -37,12 +42,21 @@ class FirebaseAuthTokenProvider implements AuthTokenProvider {
   /// The app whose Auth instance supplies the token.
   final FirebaseApp app;
 
+  // Creating the Auth instance here is what the app would do itself; on
+  // Android, Apple and Windows the native Auth SDK already exists and the
+  // restored user is available synchronously.
+  FirebaseAuth get _auth => FirebaseAuth.instanceFor(app: app);
+
   @override
-  Future<String?> getIdToken({bool forceRefresh = false}) async {
-    // Creating the Auth instance here is what the app would do itself; on
-    // Android, Apple and Windows the native Auth SDK already exists and the
-    // restored user is available synchronously.
-    final user = FirebaseAuth.instanceFor(app: app).currentUser;
-    return user?.getIdToken(forceRefresh);
-  }
+  Future<String?> getIdToken([bool forceRefresh = false]) async =>
+      _auth.currentUser?.getIdToken(forceRefresh);
+
+  @override
+  String? get uid => _auth.currentUser?.uid;
+
+  // The uid of every event, without `distinct()`: a refreshed token repeats
+  // the uid, and consumers rely on that event.
+  @override
+  Stream<String?> get onIdTokenChange =>
+      _auth.idTokenChanges().map((user) => user?.uid);
 }

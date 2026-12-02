@@ -2,11 +2,13 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+import 'dart:async';
+
 import 'package:firebase_app_check/src/registrant.dart';
 import 'package:firebase_app_check_platform_interface/firebase_app_check_platform_interface.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart'
-    show AppCheckInteropToken, AppCheckTokenProvider;
+    show AppCheckTokenProvider;
 import 'package:flutter_test/flutter_test.dart';
 
 import './mock.dart';
@@ -26,6 +28,8 @@ void main() {
     () => FirebaseAppCheckPlatform.instance = platform =
         _FakeFirebaseAppCheckPlatform(),
   );
+
+  tearDown(() => platform.close());
 
   Future<FirebaseApp> newApp() => Firebase.initializeApp(
     name: 'token-provider-${appCount++}',
@@ -53,37 +57,34 @@ void main() {
   });
 
   group('$FirebaseAppCheckTokenProvider', () {
-    test('is the App Check token', () async {
-      final app = await newApp();
-      platform.token = 'app-check-token';
+    group('getToken', () {
+      test('is the App Check token', () async {
+        final app = await newApp();
+        platform.token = 'app-check-token';
 
-      final answer = await FirebaseAppCheckTokenProvider(app).getToken();
+        final token = await FirebaseAppCheckTokenProvider(app).getToken();
 
-      expect(answer, const AppCheckInteropToken(token: 'app-check-token'));
-      expect(platform.requests, ['getToken(false)']);
-    });
+        expect(token, 'app-check-token');
+        expect(platform.requests, ['getToken(false)']);
+      });
 
-    test('is null when App Check has no token', () async {
-      final app = await newApp();
+      test('is null when App Check has no token', () async {
+        final app = await newApp();
 
-      expect(await FirebaseAppCheckTokenProvider(app).getToken(), isNull);
-    });
+        expect(await FirebaseAppCheckTokenProvider(app).getToken(), isNull);
+      });
 
-    test('asks for a limited-use token with limitedUse', () async {
-      final app = await newApp();
-      platform.limitedUseToken = 'limited-use-token';
+      test('passes forceRefresh through', () async {
+        final app = await newApp();
+        platform.token = 'fresh-token';
 
-      final answer = await FirebaseAppCheckTokenProvider(
-        app,
-      ).getToken(limitedUse: true);
+        final token = await FirebaseAppCheckTokenProvider(app).getToken(true);
 
-      expect(answer, const AppCheckInteropToken(token: 'limited-use-token'));
-      expect(platform.requests, ['getLimitedUseToken()']);
-    });
+        expect(token, 'fresh-token');
+        expect(platform.requests, ['getToken(true)']);
+      });
 
-    test(
-      'answers with the placeholder and the reason before activate()',
-      () async {
+      test("propagates App Check's exception before activate()", () async {
         final app = await newApp();
         platform.error = FirebaseException(
           plugin: 'firebase_app_check',
@@ -91,40 +92,64 @@ void main() {
           message: 'No AppCheckProvider installed.',
         );
 
-        final answer = await FirebaseAppCheckTokenProvider(app).getToken();
-
-        expect(
-          answer,
-          const AppCheckInteropToken.failure('No AppCheckProvider installed.'),
+        await expectLater(
+          FirebaseAppCheckTokenProvider(app).getToken(),
+          throwsA(
+            isA<FirebaseException>()
+                .having((e) => e.code, 'code', 'no-provider')
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'No AppCheckProvider installed.',
+                ),
+          ),
         );
-        expect(answer!.token, AppCheckInteropToken.placeholderToken);
-      },
-    );
-
-    test('describes a failure without a message by its code', () async {
-      final app = await newApp();
-      platform.error = FirebaseException(
-        plugin: 'firebase_app_check',
-        code: 'unknown',
-      );
-
-      final answer = await FirebaseAppCheckTokenProvider(
-        app,
-      ).getToken(limitedUse: true);
-
-      expect(answer, const AppCheckInteropToken.failure('unknown'));
+      });
     });
 
-    test('describes any other error by its string', () async {
+    group('getLimitedUseToken', () {
+      test('is a limited-use token', () async {
+        final app = await newApp();
+        platform.limitedUseToken = 'limited-use-token';
+
+        final token = await FirebaseAppCheckTokenProvider(
+          app,
+        ).getLimitedUseToken();
+
+        expect(token, 'limited-use-token');
+        expect(platform.requests, ['getLimitedUseToken()']);
+      });
+
+      test("propagates App Check's exception", () async {
+        final app = await newApp();
+        platform.error = FirebaseException(
+          plugin: 'firebase_app_check',
+          code: 'unknown',
+        );
+
+        await expectLater(
+          FirebaseAppCheckTokenProvider(app).getLimitedUseToken(),
+          throwsA(
+            isA<FirebaseException>().having((e) => e.code, 'code', 'unknown'),
+          ),
+        );
+      });
+    });
+
+    test('onTokenChange is each token App Check reports', () async {
       final app = await newApp();
-      platform.error = StateError('not activated');
+      final tokens = <String?>[];
+      final subscription = FirebaseAppCheckTokenProvider(
+        app,
+      ).onTokenChange.listen(tokens.add);
+      addTearDown(subscription.cancel);
 
-      final answer = await FirebaseAppCheckTokenProvider(app).getToken();
+      platform.tokenChanges
+        ..add('first-token')
+        ..add('second-token');
+      await pumpEventQueue();
 
-      expect(
-        answer,
-        const AppCheckInteropToken.failure('Bad state: not activated'),
-      );
+      expect(tokens, ['first-token', 'second-token']);
     });
   });
 }
@@ -139,6 +164,9 @@ class _FakeFirebaseAppCheckPlatform extends FirebaseAppCheckPlatform {
 
   @override
   FirebaseAppCheckPlatform delegateFor({required FirebaseApp app}) => this;
+
+  @override
+  Future<void> dispose() async {}
 
   @override
   FirebaseAppCheckPlatform setInitialValues() => this;
@@ -160,4 +188,11 @@ class _FakeFirebaseAppCheckPlatform extends FirebaseAppCheckPlatform {
     }
     return limitedUseToken;
   }
+
+  final tokenChanges = StreamController<String?>.broadcast();
+
+  @override
+  Stream<String?> get onTokenChange => tokenChanges.stream;
+
+  Future<void> close() => tokenChanges.close();
 }
