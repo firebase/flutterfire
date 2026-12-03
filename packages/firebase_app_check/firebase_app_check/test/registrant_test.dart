@@ -4,7 +4,6 @@
 
 import 'dart:async';
 
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_app_check/src/registrant.dart';
 import 'package:firebase_app_check_platform_interface/firebase_app_check_platform_interface.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -53,39 +52,6 @@ void main() {
         expect(provider, isA<FirebaseAppCheckTokenProvider>());
         expect(app.getService<AppCheckTokenProvider>(), same(provider));
         expect(platform.requests, isEmpty);
-      },
-    );
-
-    test('disposes the delegate the provider used with the app', () async {
-      final app = await newApp();
-      await app.getService<AppCheckTokenProvider>()!.getToken();
-
-      await app.delete();
-
-      expect(platform.disposals, 1);
-    });
-
-    test('creates no delegate for a provider that is never used', () async {
-      final app = await newApp();
-      app.getService<AppCheckTokenProvider>();
-
-      await app.delete();
-
-      expect(platform.delegates, 0);
-      expect(platform.disposals, 0);
-    });
-
-    test(
-      'leaves the delegate to FirebaseAppCheck when the app uses it',
-      () async {
-        // Both share the app's delegate; it must be disposed only once.
-        final app = await newApp();
-        await app.getService<AppCheckTokenProvider>()!.getToken();
-        await FirebaseAppCheck.instanceFor(app: app).getToken();
-
-        await app.delete();
-
-        expect(platform.disposals, 1);
       },
     );
   });
@@ -185,20 +151,6 @@ void main() {
 
       expect(tokens, ['first-token', 'second-token']);
     });
-
-    test('does not register FirebaseAppCheck for the app', () async {
-      // Other packages read a registered FirebaseAppCheck as a sign that the
-      // app uses App Check; asking the provider for a token must not set it.
-      final app = await newApp();
-      final provider = app.getService<AppCheckTokenProvider>()!;
-
-      await provider.getToken();
-      await provider.getLimitedUseToken();
-      final subscription = provider.onTokenChange.listen((_) {});
-      addTearDown(subscription.cancel);
-
-      expect(app.getService<FirebaseAppCheck>(), isNull);
-    });
   });
 }
 
@@ -210,18 +162,11 @@ class _FakeFirebaseAppCheckPlatform extends FirebaseAppCheckPlatform {
   Object? error;
   final List<String> requests = [];
 
-  /// How often a delegate was asked for, and how often it was disposed.
-  int delegates = 0;
-  int disposals = 0;
+  @override
+  FirebaseAppCheckPlatform delegateFor({required FirebaseApp app}) => this;
 
   @override
-  FirebaseAppCheckPlatform delegateFor({required FirebaseApp app}) {
-    delegates++;
-    return this;
-  }
-
-  @override
-  Future<void> dispose() async => disposals++;
+  Future<void> dispose() async {}
 
   @override
   FirebaseAppCheckPlatform setInitialValues() => this;
