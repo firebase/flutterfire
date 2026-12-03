@@ -91,21 +91,17 @@ class FirebaseMessaging extends FirebasePlugin {
   static void _sendForegroundMessagesState() {
     final listening = _listeningToForegroundMessages;
     _foregroundMessagesStateSent = false;
-    try {
-      final pending =
-          MethodChannelFirebaseMessaging.setAndroidForegroundMessageListening(
-            listening,
-          );
-      unawaited(
-        pending.then((_) {
-          if (_listeningToForegroundMessages == listening) {
-            _foregroundMessagesStateSent = true;
-          }
-        }, onError: (Object _) {}),
-      );
-    } catch (_) {
-      // Binding was not ready. Retried from [FirebaseMessaging.instance].
-    }
+    final pending =
+        MethodChannelFirebaseMessaging.setAndroidForegroundMessageListening(
+          listening,
+        );
+    unawaited(
+      pending.then((_) {
+        if (_listeningToForegroundMessages == listening) {
+          _foregroundMessagesStateSent = true;
+        }
+      }, onError: (Object _) {}),
+    );
   }
 
   /// Returns a [Stream] that is called when a user presses a notification message displayed

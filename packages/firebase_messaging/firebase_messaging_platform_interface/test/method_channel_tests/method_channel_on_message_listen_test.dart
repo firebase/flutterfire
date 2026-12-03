@@ -20,6 +20,7 @@ void main() {
     'onMessage receives native messages without any other messaging call',
     () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final received = <RemoteMessage>[];
       final subscription = FirebaseMessagingPlatform.onMessage.stream.listen(
         received.add,
