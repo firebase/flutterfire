@@ -397,7 +397,6 @@ void remoteNotificationDeliveryTests() {
             .where((message) => messageIds.contains(message.messageId))
             .listen((message) => received.add(message.messageId));
         addTearDown(subscription.cancel);
-        // The example app is already listening, so this is the unsubscribe.
         await MethodChannelFirebaseMessaging.setAndroidForegroundMessageListening(
           false,
         );
