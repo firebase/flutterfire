@@ -225,14 +225,11 @@ class MethodChannelTotpMultiFactorGenerator
   Future<TotpSecretPlatform> generateSecret(MultiFactorSession session) async {
     try {
       final pigeonSecret = await _api.generateSecret(session.id);
+      final deadline = pigeonSecret.enrollmentCompletionDeadline;
       return MethodChannelTotpSecret(
         pigeonSecret.codeIntervalSeconds,
         pigeonSecret.codeLength,
-        pigeonSecret.enrollmentCompletionDeadline != null
-            ? DateTime.fromMillisecondsSinceEpoch(
-                pigeonSecret.enrollmentCompletionDeadline!,
-              )
-            : null,
+        deadline != null ? DateTime.fromMillisecondsSinceEpoch(deadline) : null,
         pigeonSecret.hashingAlgorithm,
         pigeonSecret.secretKey,
       );
