@@ -4,6 +4,7 @@
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart';
+import 'package:firebase_messaging_platform_interface/src/method_channel/method_channel_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +13,9 @@ import 'package:flutter_test/flutter_test.dart';
 // listens to `onMessage`, and keeps them while none does.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('plugins.flutter.io/firebase_messaging');
+  const channel = MethodChannel(
+    MethodChannelFirebaseMessaging.onMessageChannelName,
+  );
   final calls = <String>[];
 
   setUp(() {
@@ -38,18 +41,15 @@ void main() {
       final first = FirebaseMessaging.onMessage.listen((_) {});
       final second = FirebaseMessaging.onMessage.listen((_) {});
       await pumpEventQueue();
-      expect(calls, <String>['Messaging#startForegroundMessages']);
+      expect(calls, <String>['listen']);
 
       await first.cancel();
       await pumpEventQueue();
-      expect(calls, <String>['Messaging#startForegroundMessages']);
+      expect(calls, <String>['listen']);
 
       await second.cancel();
       await pumpEventQueue();
-      expect(calls, <String>[
-        'Messaging#startForegroundMessages',
-        'Messaging#stopForegroundMessages',
-      ]);
+      expect(calls, <String>['listen', 'cancel']);
     },
   );
 

@@ -388,8 +388,7 @@ void remoteNotificationDeliveryTests() {
         expect(secondEngine, <String>[after]);
       });
 
-      test('messages sent before Dart handles the channel are all kept '
-          'until it does', () async {
+      test('messages sent before an engine listens are kept until it does', () async {
         final messageIds = [
           for (var i = 0; i < 3; i++) _uniqueMessageId('buffered-$i'),
         ];
@@ -398,14 +397,23 @@ void remoteNotificationDeliveryTests() {
             .where((message) => messageIds.contains(message.messageId))
             .listen((message) => received.add(message.messageId));
         addTearDown(subscription.cancel);
+        await MethodChannelFirebaseMessaging.setAndroidForegroundMessageListening(
+          false,
+        );
+        addTearDown(
+          () =>
+              MethodChannelFirebaseMessaging.setAndroidForegroundMessageListening(
+                true,
+              ),
+        );
 
-        MethodChannelFirebaseMessaging.channel.setMethodCallHandler(null);
-        addTearDown(MethodChannelFirebaseMessaging.setMethodCallHandlers);
         await deliverToAndroidReceiver(messageIds);
         await Future<void>.delayed(const Duration(milliseconds: 500));
         expect(received, isEmpty);
 
-        MethodChannelFirebaseMessaging.setMethodCallHandlers();
+        await MethodChannelFirebaseMessaging.setAndroidForegroundMessageListening(
+          true,
+        );
         await _waitUntil(() => received.length >= messageIds.length);
 
         expect(received, messageIds);

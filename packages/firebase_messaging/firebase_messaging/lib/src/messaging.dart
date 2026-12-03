@@ -75,9 +75,6 @@ class FirebaseMessaging extends FirebasePlugin {
       );
   static StreamSubscription<RemoteMessage>? _onMessageSubscription;
 
-  static const MethodChannel _channel = MethodChannel(
-    'plugins.flutter.io/firebase_messaging',
-  );
   static bool _listeningToForegroundMessages = false;
   // False when the last state could not be sent, e.g. before the binding was
   // initialized; retried when the app uses `FirebaseMessaging.instance`.
@@ -94,18 +91,16 @@ class FirebaseMessaging extends FirebasePlugin {
   static void _sendForegroundMessagesState() {
     final listening = _listeningToForegroundMessages;
     _foregroundMessagesStateSent = false;
+    final pending =
+        MethodChannelFirebaseMessaging.setAndroidForegroundMessageListening(
+          listening,
+        );
     unawaited(
-      _channel
-          .invokeMethod<void>(
-            listening
-                ? 'Messaging#startForegroundMessages'
-                : 'Messaging#stopForegroundMessages',
-          )
-          .then((_) {
-            if (_listeningToForegroundMessages == listening) {
-              _foregroundMessagesStateSent = true;
-            }
-          }, onError: (Object _) {}),
+      pending.then((_) {
+        if (_listeningToForegroundMessages == listening) {
+          _foregroundMessagesStateSent = true;
+        }
+      }, onError: (Object _) {}),
     );
   }
 

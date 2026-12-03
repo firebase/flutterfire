@@ -34,7 +34,8 @@ import java.util.concurrent.ThreadFactory;
 
 // Issue added for this file, we will migrate this in the future
 @SuppressWarnings("all")
-abstract class JobIntentService extends Service {
+// Public: a public Kotlin subclass cannot extend a package-private type.
+public abstract class JobIntentService extends Service {
   static final String TAG = "JobIntentService";
 
   static final boolean DEBUG = false;
