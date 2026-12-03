@@ -223,18 +223,22 @@ class MethodChannelTotpMultiFactorGenerator
   /// which can be used to confirm ownership of a phone second factor.
   @override
   Future<TotpSecretPlatform> generateSecret(MultiFactorSession session) async {
-    final pigeonSecret = await _api.generateSecret(session.id);
-    return MethodChannelTotpSecret(
-      pigeonSecret.codeIntervalSeconds,
-      pigeonSecret.codeLength,
-      pigeonSecret.enrollmentCompletionDeadline != null
-          ? DateTime.fromMillisecondsSinceEpoch(
-              pigeonSecret.enrollmentCompletionDeadline!,
-            )
-          : null,
-      pigeonSecret.hashingAlgorithm,
-      pigeonSecret.secretKey,
-    );
+    try {
+      final pigeonSecret = await _api.generateSecret(session.id);
+      return MethodChannelTotpSecret(
+        pigeonSecret.codeIntervalSeconds,
+        pigeonSecret.codeLength,
+        pigeonSecret.enrollmentCompletionDeadline != null
+            ? DateTime.fromMillisecondsSinceEpoch(
+                pigeonSecret.enrollmentCompletionDeadline!,
+              )
+            : null,
+        pigeonSecret.hashingAlgorithm,
+        pigeonSecret.secretKey,
+      );
+    } catch (e, stack) {
+      convertPlatformException(e, stack);
+    }
   }
 
   /// Get a [MultiFactorAssertion]
