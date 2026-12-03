@@ -247,6 +247,22 @@ void main() {
         final result = await customRegionCallable();
         expect(result.data, equals('europe-west1'));
       });
+
+      // This test deliberately targets the live deployed function rather than
+      // the Functions emulator used by the rest of this file. The emulator is
+      // reached by swapping the host for localhost, which would bypass the
+      // custom-domain code path entirely; only a real https:// host exercises
+      // it.
+      test('accepts a custom domain', () async {
+        final instance = FirebaseFunctions.instanceFor(
+          region:
+              'https://us-central1-flutterfire-e2e-tests.cloudfunctions.net',
+        );
+        final result = await instance.httpsCallable(kTestFunctionDefaultRegion)(
+          {'testTimeout': '1000'},
+        );
+        expect(result.data, {'timeLimit': 'exceeded'});
+      });
     });
 
     group('HttpsCallableOptions', () {
