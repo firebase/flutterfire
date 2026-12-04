@@ -12,6 +12,8 @@ on:
     paths:
       - 'packages/cloud_firestore/**'
       - 'packages/firebase_core/**'
+      # The web e2e driver is shared by every e2e app.
+      - 'tests/test_driver/**'
       - '.github/workflows/e2e_tests_pipeline.yaml'
       - '.github/actions/setup-flutterfire/**'
   push:
@@ -20,6 +22,8 @@ on:
     paths:
       - 'packages/cloud_firestore/**'
       - 'packages/firebase_core/**'
+      # The web e2e driver is shared by every e2e app.
+      - 'tests/test_driver/**'
       - '.github/workflows/e2e_tests_pipeline.yaml'
       - '.github/actions/setup-flutterfire/**'
   workflow_call:
@@ -154,7 +158,7 @@ jobs:
         # connect. Retry only those infrastructure startup failures.
         run: |
           FLUTTER_DRIVE_TARGET="./integration_test/pipeline/pipeline_live_test.dart" \
-          FLUTTER_DRIVE_DRIVER="./test_driver/integration_test.dart" \
+          FLUTTER_DRIVE_DRIVER="${GITHUB_WORKSPACE}/tests/test_driver/integration_test.dart" \
           FLUTTER_DRIVE_EXTRA_ARGS="--dart-define=CI=true" \
           "${GITHUB_WORKSPACE}/.github/workflows/scripts/flutter-drive-web-retry.sh"
         shell: bash
