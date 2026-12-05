@@ -18,8 +18,9 @@ bool isAuthEmulatorDebugHost(String hostname) {
 /// emulator behind an HTTPS proxy can be used from an HTTPS page without mixed
 /// content. Any other host gets `http://`.
 String authEmulatorOrigin(String host, int port) {
-  if (host.startsWith('http://') || host.startsWith('https://')) {
-    return '$host:$port';
+  final uri = Uri.tryParse(host);
+  if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+    return '${uri.scheme}://${uri.host}:$port';
   }
   return 'http://$host:$port';
 }
