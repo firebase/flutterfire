@@ -317,10 +317,12 @@ jobs:
         run: melos run test:browser --no-select
 
   # Resolves a local Swift package fixture. The rewrite unit test runs in
-  # analyze; this job needs Xcode, and it does not bootstrap Flutter.
-  # `melos run test:spm-sdk-pin` is the same script.
+  # analyze; this job only needs SwiftPM (`swift package resolve`), not Xcode,
+  # and it does not bootstrap Flutter. `melos run test:spm-sdk-pin` is the same
+  # script.
   spm_sdk_pin:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    container: swift:6.4.2@sha256:119ff7d833ea622851b459513333bb4bda5ebb32b7acd05dd05077d5b0383129
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
