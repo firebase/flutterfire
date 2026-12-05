@@ -28,23 +28,30 @@ else()
     set(firebase_sdk_url "https://dl.google.com/firebase/sdk/cpp/firebase_cpp_sdk_windows_${FIREBASE_SDK_VERSION}.zip")
     set(firebase_sdk_filename "${CMAKE_BINARY_DIR}/firebase_cpp_sdk_windows_${FIREBASE_SDK_VERSION}.zip")
     set(extracted_path "${CMAKE_BINARY_DIR}/extracted")
+    # Download and extract under temporary names and rename only once each step
+    # has finished, so a build that is interrupted or fails half way does not
+    # leave a partial zip or a partial SDK that later builds take as the cache.
     if(NOT EXISTS ${firebase_sdk_filename})
-        file(DOWNLOAD ${firebase_sdk_url} ${firebase_sdk_filename}
+        file(DOWNLOAD ${firebase_sdk_url} "${firebase_sdk_filename}.part"
              SHOW_PROGRESS
              STATUS download_status
              LOG download_log)
         list(GET download_status 0 status_code)
         if(NOT status_code EQUAL 0)
+            file(REMOVE "${firebase_sdk_filename}.part")
             message(FATAL_ERROR "Download failed: ${download_log}")
         endif()
+        file(RENAME "${firebase_sdk_filename}.part" ${firebase_sdk_filename})
     else()
         message(STATUS "Using cached Firebase SDK zip file")
     endif()
 
     if(NOT EXISTS ${extracted_path})
-        file(MAKE_DIRECTORY ${extracted_path})
+        file(REMOVE_RECURSE "${extracted_path}.part")
+        file(MAKE_DIRECTORY "${extracted_path}.part")
         file(ARCHIVE_EXTRACT INPUT ${firebase_sdk_filename}
-             DESTINATION ${extracted_path})
+             DESTINATION "${extracted_path}.part")
+        file(RENAME "${extracted_path}.part" ${extracted_path})
     else()
         message(STATUS "Using cached extracted Firebase SDK")
     endif()
