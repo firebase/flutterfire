@@ -449,7 +449,8 @@ class _JsonQuery implements Query<Map<String, dynamic>> {
     bool includeMetadataChanges = false,
     ListenSource source = ListenSource.defaultSource,
   }) {
-    if (source == ListenSource.cache &&
+    if (!kIsWeb &&
+        source == ListenSource.cache &&
         defaultTargetPlatform == TargetPlatform.windows) {
       throw UnimplementedError(
         'Listening from cache is not supported on Windows',
