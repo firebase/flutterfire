@@ -51,6 +51,15 @@ else()
         file(MAKE_DIRECTORY "${extracted_path}.part")
         file(ARCHIVE_EXTRACT INPUT ${firebase_sdk_filename}
              DESTINATION "${extracted_path}.part")
+        # A truncated zip does not stop file(ARCHIVE_EXTRACT), so check the
+        # extracted SDK before keeping it. If it is incomplete, remove the zip
+        # too, so the next build downloads it again.
+        if(NOT EXISTS "${extracted_path}.part/firebase_cpp_sdk_windows/CMakeLists.txt"
+           OR NOT EXISTS "${extracted_path}.part/firebase_cpp_sdk_windows/libs/windows/VS2019/MD/x64/Release/firebase_app.lib")
+            file(REMOVE "${firebase_sdk_filename}")
+            file(REMOVE_RECURSE "${extracted_path}.part")
+            message(FATAL_ERROR "Firebase C++ SDK archive is incomplete. Run the build again to download it again.")
+        endif()
         file(RENAME "${extracted_path}.part" "${extracted_path}")
     else()
         message(STATUS "Using cached extracted Firebase SDK")
