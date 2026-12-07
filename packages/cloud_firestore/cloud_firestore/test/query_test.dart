@@ -429,29 +429,15 @@ void main() {
         'throws UnimplementedError for ListenSource.cache on non-web Windows',
         () {
           debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-          if (kIsWeb) {
-            expect(
-              () => query!.snapshots(source: ListenSource.cache),
-              returnsNormally,
-            );
-            expect(
-              () => firestore
-                  .doc('foo/bar')
-                  .snapshots(source: ListenSource.cache),
-              returnsNormally,
-            );
-          } else {
-            expect(
-              () => query!.snapshots(source: ListenSource.cache),
-              throwsUnimplementedError,
-            );
-            expect(
-              () => firestore
-                  .doc('foo/bar')
-                  .snapshots(source: ListenSource.cache),
-              throwsUnimplementedError,
-            );
-          }
+          expect(
+            () => query!.snapshots(source: ListenSource.cache),
+            throwsUnimplementedError,
+          );
+          expect(
+            () =>
+                firestore.doc('foo/bar').snapshots(source: ListenSource.cache),
+            throwsUnimplementedError,
+          );
         },
       );
     });
