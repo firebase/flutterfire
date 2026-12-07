@@ -7,7 +7,7 @@ import 'dart:async';
 
 import 'package:firebase_auth_platform_interface/firebase_auth_platform_interface.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:meta/meta.dart';
+import 'package:flutter/foundation.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import '../method_channel/method_channel_firebase_auth.dart';
@@ -68,7 +68,9 @@ abstract class FirebaseAuthPlatform extends PlatformInterface {
       final secondElement = currentUser[1]!;
       currentUser = InternalUserDetails.decode([firstElement, secondElement]);
     }
-    return FirebaseAuthPlatform.instance.delegateFor(app: app).setInitialValues(
+    return FirebaseAuthPlatform.instance
+        .delegateFor(app: app)
+        .setInitialValues(
           languageCode: pluginConstants['APP_LANGUAGE_CODE'],
           currentUser: currentUser,
         );
@@ -142,6 +144,15 @@ abstract class FirebaseAuthPlatform extends PlatformInterface {
   void sendAuthChangesEvent(String appName, UserPlatform? userPlatform) {
     throw UnimplementedError('sendAuthChangesEvent() is not implemented');
   }
+
+  /// Whether web Auth keeps a previously configured emulator origin and
+  /// reapplies it during `Firebase.initializeApp`.
+  ///
+  /// Defaults to [kDebugMode]. Debug builds restore the origin. Profile and
+  /// release builds do not, unless this is set to `true` before
+  /// `Firebase.initializeApp`. The page must be served from a loopback host.
+  /// Android, Apple, and Windows ignore this value.
+  static bool persistWebEmulatorOrigin = kDebugMode;
 
   /// Changes this instance to point to an Auth emulator running locally.
   ///
@@ -241,9 +252,6 @@ abstract class FirebaseAuthPlatform extends PlatformInterface {
   /// - **network-request-failed**:
   ///  - Thrown if there was a network request error, for example the user
   ///    doesn't have internet connection
-  /// - **operation-not-allowed**:
-  ///  - Thrown if email/password accounts are not enabled. Enable
-  ///    email/password accounts in the Firebase Console, under the Auth tab.
   Future<UserCredentialPlatform> createUserWithEmailAndPassword(
     String email,
     String password,
@@ -555,8 +563,8 @@ abstract class FirebaseAuthPlatform extends PlatformInterface {
   ///    [email enumeration protection](https://cloud.google.com/identity-platform/docs/admin/email-enumeration-protection)
   ///    enabled (the default since September 2023), this replaces
   ///    **user-not-found** and **wrong-password** to prevent revealing
-  ///    whether an account exists. On the Firebase emulator, the code may
-  ///    appear as **INVALID_LOGIN_CREDENTIALS**.
+  ///    whether an account exists. Older versions of the native SDKs
+  ///    reported **invalid-login-credentials** instead.
   /// - **operation-not-allowed**:
   ///  - Thrown if email/password accounts are not enabled. Enable
   ///    email/password accounts in the Firebase Console, under the Auth tab.
@@ -727,7 +735,8 @@ abstract class FirebaseAuthPlatform extends PlatformInterface {
   /// Authorization code can be retrieved on the user credential i.e. userCredential.additionalUserInfo.authorizationCode
   Future<void> revokeTokenWithAuthorizationCode(String authorizationCode) {
     throw UnimplementedError(
-        'revokeTokenWithAuthorizationCode() is not implemented');
+      'revokeTokenWithAuthorizationCode() is not implemented',
+    );
   }
 
   /// Android only. Revokes the provided accessToken. Currently supports revoking Apple-issued accessToken only.

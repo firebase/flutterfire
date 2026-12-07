@@ -2,6 +2,8 @@
 // for details. All rights reserved. Use of this source code is governed by a
 // BSD-style license that can be found in the LICENSE file.
 
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -12,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:firebase_messaging_example/firebase_options.dart';
 
+import 'remote_notification_delivery.dart';
 import 'report_test_results.dart';
 
 /// Test helpers that use UiAutomation to mutate runtime permissions during
@@ -94,15 +97,15 @@ void main() {
         StreamSubscription<RemoteMessage> _onMessageOpenedAppSubscription;
 
         _onMessageSubscription = FirebaseMessaging.onMessage.listen((_) {});
-        _onMessageOpenedAppSubscription =
-            FirebaseMessaging.onMessageOpenedApp.listen((_) {});
+        _onMessageOpenedAppSubscription = FirebaseMessaging.onMessageOpenedApp
+            .listen((_) {});
 
         await _onMessageSubscription.cancel();
         await _onMessageOpenedAppSubscription.cancel();
 
         _onMessageSubscription = FirebaseMessaging.onMessage.listen((_) {});
-        _onMessageOpenedAppSubscription =
-            FirebaseMessaging.onMessageOpenedApp.listen((_) {});
+        _onMessageOpenedAppSubscription = FirebaseMessaging.onMessageOpenedApp
+            .listen((_) {});
 
         await _onMessageSubscription.cancel();
         await _onMessageOpenedAppSubscription.cancel();
@@ -110,16 +113,12 @@ void main() {
     });
 
     group('setAutoInitEnabled()', () {
-      test(
-        'sets the value',
-        () async {
-          await messaging.setAutoInitEnabled(true);
-          expect(messaging.isAutoInitEnabled, isTrue);
-          await messaging.setAutoInitEnabled(false);
-          expect(messaging.isAutoInitEnabled, isFalse);
-        },
-        skip: kIsWeb,
-      );
+      test('sets the value', () async {
+        await messaging.setAutoInitEnabled(true);
+        expect(messaging.isAutoInitEnabled, isTrue);
+        await messaging.setAutoInitEnabled(false);
+        expect(messaging.isAutoInitEnabled, isFalse);
+      }, skip: kIsWeb);
     });
 
     group('isSupported()', () {
@@ -193,7 +192,8 @@ void main() {
       test(
         'authorizationStatus returns AuthorizationStatus.authorized on Android 13+',
         () async {
-          final isAndroid13Plus = !kIsWeb &&
+          final isAndroid13Plus =
+              !kIsWeb &&
               defaultTargetPlatform == TargetPlatform.android &&
               (sdkInt ?? 0) >= 33;
           if (!isAndroid13Plus) {
@@ -228,21 +228,19 @@ void main() {
     });
 
     group('getAPNSToken', () {
-      test(
-        'resolves null on android',
-        () async {
-          expect(await messaging.getAPNSToken(), null);
-        },
-        skip: defaultTargetPlatform != TargetPlatform.android,
-      );
+      test('resolves null on android', () async {
+        expect(await messaging.getAPNSToken(), null);
+      }, skip: defaultTargetPlatform != TargetPlatform.android);
     });
+
+    remoteNotificationDeliveryTests();
 
     group('getInitialMessage', () {
       test('returns null when no initial message', () async {
         expect(
           await messaging.getInitialMessage().timeout(
-                const Duration(seconds: 5),
-              ),
+            const Duration(seconds: 5),
+          ),
           null,
         );
       });
@@ -271,7 +269,8 @@ void main() {
           await subscription.cancel();
         },
         // iOS CI does not have the push/APNs setup needed for FID registration.
-        skip: kIsWeb ||
+        skip:
+            kIsWeb ||
             (defaultTargetPlatform == TargetPlatform.iOS && skipTestsOnCI) ||
             (defaultTargetPlatform != TargetPlatform.android &&
                 defaultTargetPlatform != TargetPlatform.iOS),
@@ -315,7 +314,8 @@ void main() {
           await unregisteredSubscription.cancel();
         },
         // iOS CI does not have the push/APNs setup needed for FID registration.
-        skip: kIsWeb ||
+        skip:
+            kIsWeb ||
             (defaultTargetPlatform == TargetPlatform.iOS && skipTestsOnCI) ||
             (defaultTargetPlatform != TargetPlatform.android &&
                 defaultTargetPlatform != TargetPlatform.iOS),
@@ -360,5 +360,18 @@ void main() {
         skip: kIsWeb,
       );
     });
+
+    test('a background message with no registered handler does not start '
+        'the background service', () async {
+      final probe = await probeBackgroundDelivery(
+        'no-handler-${DateTime.now().microsecondsSinceEpoch}',
+      );
+
+      expect(probe['background'], isTrue);
+      expect(probe['receiverRan'], isTrue);
+      expect(probe['serviceRan'], isFalse);
+      expect(probe['jobScheduled'], isFalse);
+      expect(probe['serviceRunning'], isFalse);
+    }, skip: kIsWeb || defaultTargetPlatform != TargetPlatform.android);
   });
 }

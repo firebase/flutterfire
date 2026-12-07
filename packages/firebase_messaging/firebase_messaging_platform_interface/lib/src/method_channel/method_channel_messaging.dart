@@ -9,7 +9,7 @@ import 'dart:ui';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 
 import '../utils.dart';
@@ -38,8 +38,9 @@ void _firebaseMessagingCallbackDispatcher() {
 
       // PluginUtilities.getCallbackFromHandle performs a lookup based on the
       // callback handle and returns a tear-off of the original callback.
-      final closure = PluginUtilities.getCallbackFromHandle(handle)!
-          as Future<void> Function(RemoteMessage);
+      final closure =
+          PluginUtilities.getCallbackFromHandle(handle)!
+              as Future<void> Function(RemoteMessage);
 
       try {
         Map<String, dynamic> messageMap = Map<String, dynamic>.from(
@@ -71,7 +72,7 @@ void _firebaseMessagingCallbackDispatcher() {
 class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   /// Create an instance of [MethodChannelFirebaseMessaging] with optional [FirebaseApp]
   MethodChannelFirebaseMessaging({required FirebaseApp app})
-      : super(appInstance: app);
+    : super(appInstance: app);
 
   late bool _autoInitEnabled;
 
@@ -90,6 +91,9 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   MethodChannelFirebaseMessaging._() : super(appInstance: null);
 
   static void setMethodCallHandlers() {
+    _sinceMethodCallHandlersSet
+      ..reset()
+      ..start();
     MethodChannelFirebaseMessaging.channel.setMethodCallHandler((
       MethodCall call,
     ) async {
@@ -105,8 +109,7 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
           );
           break;
         case 'Messaging#onTokenRefresh':
-          // Native handlers still emit this after deleteToken/getToken were
-          // removed. Ignore it.
+          // Ignored so a leftover callback does not throw UnimplementedError.
           break;
         case 'Messaging#onMessage':
           Map<String, dynamic> messageMap = Map<String, dynamic>.from(
@@ -124,18 +127,77 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
             RemoteMessage.fromMap(messageMap),
           );
           break;
+        case 'Messaging#backgroundMessageHandlerExpected':
+          // Apple only, sent before each `Messaging#onBackgroundMessage`.
+          _backgroundMessageHandlerExpected = call.arguments as bool;
+          break;
         case 'Messaging#onBackgroundMessage':
           // Apple only. Android calls via separate background channel.
           Map<String, dynamic> messageMap = Map<String, dynamic>.from(
             call.arguments,
           );
-          return FirebaseMessagingPlatform.onBackgroundMessage?.call(
-            RemoteMessage.fromMap(messageMap),
-          );
+          final handler = await _waitForBackgroundMessageHandler();
+          return handler?.call(RemoteMessage.fromMap(messageMap));
         default:
           throw UnimplementedError('${call.method} has not been implemented');
       }
     });
+  }
+
+  /// How long after the app starts using messaging a background message waits
+  /// for a handler registered with `FirebaseMessaging.onBackgroundMessage`, on
+  /// Apple platforms.
+  ///
+  /// The native side completes the push 25 seconds after it arrived, so this
+  /// leaves the handler time to run once it is registered.
+  @visibleForTesting
+  static Duration backgroundMessageHandlerRegistrationTimeout = const Duration(
+    seconds: 10,
+  );
+
+  static final Stopwatch _sinceMethodCallHandlersSet = Stopwatch();
+
+  // Whether the app registered a background message handler during this run or
+  // the previous one, as told by the native side before each message. Older
+  // native code never says, and gets the old behavior.
+  static bool _backgroundMessageHandlerExpected = false;
+
+  static Completer<void>? _backgroundMessageHandlerRegistered;
+
+  // When iOS launches the app in the background for a push, the message can
+  // reach Dart before `main()` has called `FirebaseMessaging.onBackgroundMessage`,
+  // for example when `FirebaseMessaging.instance` is used first. Hold the
+  // message until a handler is registered instead of dropping it, but only
+  // while the app is starting, and only for apps that register one: the others
+  // must not keep every push waiting.
+  static Future<BackgroundMessageHandler?>
+  _waitForBackgroundMessageHandler() async {
+    final remaining =
+        backgroundMessageHandlerRegistrationTimeout -
+        _sinceMethodCallHandlersSet.elapsed;
+    final isApple =
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS;
+    if (FirebaseMessagingPlatform.onBackgroundMessage == null &&
+        isApple &&
+        _backgroundMessageHandlerExpected &&
+        remaining > Duration.zero) {
+      final registered = _backgroundMessageHandlerRegistered ??=
+          Completer<void>();
+      try {
+        await registered.future.timeout(remaining);
+      } on TimeoutException {
+        // No handler was registered in time, the message is not handled.
+      }
+    }
+    return FirebaseMessagingPlatform.onBackgroundMessage;
+  }
+
+  /// Wakes up the background messages waiting for a handler. Called when one
+  /// is set on [FirebaseMessagingPlatform.onBackgroundMessage].
+  static void backgroundMessageHandlerSet() {
+    _backgroundMessageHandlerRegistered?.complete();
+    _backgroundMessageHandlerRegistered = null;
   }
 
   static const MethodChannel channel = MethodChannel(
@@ -196,8 +258,8 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     try {
       Map<String, dynamic>? remoteMessageMap = await channel
           .invokeMapMethod<String, dynamic>('Messaging#getInitialMessage', {
-        'appName': app.name,
-      });
+            'appName': app.name,
+          });
 
       if (remoteMessageMap == null) {
         return null;
@@ -213,6 +275,16 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   Future<void> registerBackgroundMessageHandler(
     BackgroundMessageHandler handler,
   ) async {
+    if (defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS) {
+      // Remembered natively, see `Messaging#backgroundMessageHandlerExpected`.
+      unawaited(
+        channel
+            .invokeMethod<void>('Messaging#backgroundMessageHandlerRegistered')
+            .catchError((Object _) {}),
+      );
+      return;
+    }
     if (defaultTargetPlatform != TargetPlatform.android) {
       return;
     }
@@ -242,8 +314,8 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     try {
       Map<String, String?>? data = await channel
           .invokeMapMethod<String, String?>('Messaging#getAPNSToken', {
-        'appName': app.name,
-      });
+            'appName': app.name,
+          });
 
       return data!['token'];
     } catch (e, stack) {
@@ -342,9 +414,9 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     try {
       Map<String, dynamic>? data = await channel
           .invokeMapMethod<String, dynamic>('Messaging#setAutoInitEnabled', {
-        'appName': app.name,
-        'enabled': enabled,
-      });
+            'appName': app.name,
+            'enabled': enabled,
+          });
 
       _autoInitEnabled = data!['isAutoInitEnabled'] as bool;
     } catch (e, stack) {

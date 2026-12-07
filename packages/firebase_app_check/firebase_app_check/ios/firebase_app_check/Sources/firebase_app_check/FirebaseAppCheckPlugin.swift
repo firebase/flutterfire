@@ -21,6 +21,10 @@ import FirebaseCore
 let kFirebaseAppCheckChannelName = "plugins.flutter.io/firebase_app_check"
 let kFirebaseAppCheckTokenChannelPrefix = "plugins.flutter.io/firebase_app_check/token/"
 
+/// Has a fixed Objective-C name because `firebase_core` looks this class up by
+/// name. Keep it in sync with `installAppCheckProviderFactoryIfLinked` in
+/// FLTFirebaseCorePlugin.
+@objc(FirebaseAppCheckPlugin)
 public class FirebaseAppCheckPlugin: NSObject, FlutterPlugin,
   FLTFirebasePluginProtocol, FirebaseAppCheckHostApi
 {
@@ -28,10 +32,23 @@ public class FirebaseAppCheckPlugin: NSObject, FlutterPlugin,
   private var streamHandlers: [String: AppCheckTokenStreamHandler] = [:]
   private var providerFactory: FlutterAppCheckProviderFactory?
 
+  /// The Apple SDK asks the installed factory for a provider during
+  /// `FirebaseApp.configure()` and keeps that provider. `activate()`
+  /// reconfigures the provider this factory handed out, so there must only
+  /// ever be one factory.
+  static let sharedProviderFactory = FlutterAppCheckProviderFactory()
+
+  /// `firebase_core` calls this immediately before `FirebaseApp.configure()`.
+  /// Flutter registers `firebase_core` first, so installing the factory from
+  /// `register(with:)` alone would be too late.
+  @objc static func installProviderFactory() {
+    AppCheck.setAppCheckProviderFactory(sharedProviderFactory)
+  }
+
   static let shared: FirebaseAppCheckPlugin = {
     let instance = FirebaseAppCheckPlugin()
-    instance.providerFactory = FlutterAppCheckProviderFactory()
-    AppCheck.setAppCheckProviderFactory(instance.providerFactory)
+    instance.providerFactory = sharedProviderFactory
+    installProviderFactory()
     FLTFirebasePluginRegistry.sharedInstance().register(instance)
     return instance
   }()
@@ -62,7 +79,7 @@ public class FirebaseAppCheckPlugin: NSObject, FlutterPlugin,
 
   func activate(
     appName: String, androidProvider: String?, appleProvider: String?,
-    debugToken: String?, recaptchaSiteKey: String?,
+    debugToken: String?, recaptchaSiteKey: String?, windowsProvider: String?,
     completion: @escaping (Result<Void, Error>) -> Void
   ) {
     guard let app = FLTFirebasePlugin.firebaseAppNamed(appName) else {
@@ -256,17 +273,19 @@ public class FirebaseAppCheckPlugin: NSObject, FlutterPlugin,
   private func createFlutterError(_ error: Error) -> FlutterError {
     let nsError = error as NSError
     var code = "unknown"
-    switch nsError.code {
-    case 0:  // FIRAppCheckErrorCodeServerUnreachable
-      code = "server-unreachable"
-    case 1:  // FIRAppCheckErrorCodeInvalidConfiguration
-      code = "invalid-configuration"
-    case 2:  // FIRAppCheckErrorCodeKeychain
-      code = "code-keychain"
-    case 3:  // FIRAppCheckErrorCodeUnsupported
-      code = "code-unsupported"
-    default:
-      code = "unknown"
+    if nsError.domain == AppCheckErrorDomain {
+      switch AppCheckErrorCode.Code(rawValue: nsError.code) {
+      case .serverUnreachable:
+        code = "server-unreachable"
+      case .invalidConfiguration:
+        code = "invalid-configuration"
+      case .keychain:
+        code = "code-keychain"
+      case .unsupported:
+        code = "code-unsupported"
+      default:
+        code = "unknown"
+      }
     }
     return FlutterError(
       code: code,
@@ -355,13 +374,21 @@ class AppCheckProviderWrapper: NSObject, AppCheckProvider {
   ) {
     switch providerName {
     case "debug":
-      if let debugToken {
-        setenv("FIRAAppCheckDebugToken", debugToken, 1)
+      let priorEnvToken = getenv("AppCheckDebugToken").map { String(cString: $0) }
+      if let debugToken, !debugToken.isEmpty {
+        setenv("AppCheckDebugToken", debugToken, 1)
       }
+      defer {
+        if let priorEnvToken {
+          setenv("AppCheckDebugToken", priorEnvToken, 1)
+        } else {
+          unsetenv("AppCheckDebugToken")
+        }
+      }
+      // The debug token is not printed here. The native SDK logs a locally
+      // generated token with instructions for registering it, and does not log
+      // a token provisioned by the Firebase CLI.
       delegateProvider = AppCheckDebugProvider(app: app)
-      if debugToken == nil, let debugProvider = delegateProvider as? AppCheckDebugProvider {
-        print("Firebase App Check Debug Token: \(debugProvider.localDebugToken())")
-      }
     case "appAttest":
       if #available(iOS 14.0, macOS 14.0, macCatalyst 14.0, tvOS 15.0, watchOS 9.0, *) {
         delegateProvider = AppAttestProvider(app: app)
@@ -381,12 +408,21 @@ class AppCheckProviderWrapper: NSObject, AppCheckProvider {
       delegateProvider = appAttestProvider ?? DeviceCheckProvider(app: app)
     case "recaptcha":
       #if os(iOS)
-        if let recaptchaSiteKey {
+        // The reCAPTCHA Enterprise SDK can be left out of the build (CocoaPods,
+        // or FIREBASE_APP_CHECK_WITHOUT_RECAPTCHA with Swift Package Manager).
+        // RecaptchaProvider then raises an Objective-C exception, so look up the
+        // class the Firebase SDK uses to detect it first.
+        let recaptchaLinked = NSClassFromString("RecaptchaEnterprise.RCARecaptcha") != nil
+        if recaptchaLinked, let recaptchaSiteKey {
           delegateProvider = RecaptchaProvider(app: app, siteKey: recaptchaSiteKey)
         } else {
           delegateProvider = nil
         }
-        if delegateProvider == nil {
+        if !recaptchaLinked {
+          print(
+            "Firebase App Check: failed to initialize RecaptchaProvider. Link the reCAPTCHA Enterprise SDK."
+          )
+        } else if delegateProvider == nil {
           print(
             "Firebase App Check: failed to initialize RecaptchaProvider. Ensure site key is provided."
           )

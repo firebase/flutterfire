@@ -16,10 +16,29 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "firebase/firestore/field_value.h"
 
 namespace cloud_firestore_windows {
+
+// FieldPath's constructor validates segments and throws. That runs while the
+// message is still being decoded, before any write check can see them.
+struct DecodedFieldPath {
+  std::vector<std::string> segments;
+};
+
+// A write rejected while the message is decoded. Decoding runs before the
+// write check's try block, so throwing here would close the process.
+struct InvalidWriteData {
+  std::string message;
+};
+
+// Elements of an array transform are still encodable here. ArrayUnion hides
+// them, and FieldValue cannot read them back.
+std::optional<std::string> RejectedArrayElements(
+    const flutter::EncodableList& elements);
+
 class FirestoreCodec : public flutter::StandardCodecSerializer {
  public:
   static const uint8_t DATA_TYPE_DATE_TIME = 180;
@@ -41,6 +60,10 @@ class FirestoreCodec : public flutter::StandardCodecSerializer {
   static const uint8_t DATA_TYPE_FIRESTORE_INSTANCE = 196;
   static const uint8_t DATA_TYPE_FIRESTORE_QUERY = 197;
   static const uint8_t DATA_TYPE_FIRESTORE_SETTINGS = 198;
+  static const uint8_t DATA_TYPE_MINIMUM_DOUBLE = 200;
+  static const uint8_t DATA_TYPE_MINIMUM_INTEGER = 201;
+  static const uint8_t DATA_TYPE_MAXIMUM_DOUBLE = 202;
+  static const uint8_t DATA_TYPE_MAXIMUM_INTEGER = 203;
 
   FirestoreCodec();
   inline static FirestoreCodec& GetInstance() {

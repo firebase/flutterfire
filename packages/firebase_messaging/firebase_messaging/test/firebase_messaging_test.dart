@@ -62,8 +62,9 @@ void main() {
       test('verify delegate method is called', () async {
         const senderId = 'test-notification';
         RemoteMessage message = const RemoteMessage(senderId: senderId);
-        when(kMockMessagingPlatform.getInitialMessage())
-            .thenAnswer((_) => Future.value(message));
+        when(
+          kMockMessagingPlatform.getInitialMessage(),
+        ).thenAnswer((_) => Future.value(message));
 
         final result = await messaging!.getInitialMessage();
 
@@ -77,8 +78,9 @@ void main() {
     group('getAPNSToken', () {
       test('verify delegate method is called', () async {
         const apnsToken = 'test-apns';
-        when(kMockMessagingPlatform.getAPNSToken())
-            .thenAnswer((_) => Future.value(apnsToken));
+        when(
+          kMockMessagingPlatform.getAPNSToken(),
+        ).thenAnswer((_) => Future.value(apnsToken));
 
         await messaging!.getAPNSToken();
 
@@ -135,8 +137,9 @@ void main() {
 
     group('unregister', () {
       test('verify delegate method is called', () async {
-        when(kMockMessagingPlatform.unregister())
-            .thenAnswer((_) => Future.value());
+        when(
+          kMockMessagingPlatform.unregister(),
+        ).thenAnswer((_) => Future.value());
 
         await messaging!.unregister();
 
@@ -148,8 +151,9 @@ void main() {
       test('verify delegate method is called', () async {
         const fid = 'test-fid';
 
-        when(kMockMessagingPlatform.onRegistered)
-            .thenAnswer((_) => Stream<String>.fromIterable(<String>[fid]));
+        when(
+          kMockMessagingPlatform.onRegistered,
+        ).thenAnswer((_) => Stream<String>.fromIterable(<String>[fid]));
 
         final StreamQueue<String> changes = StreamQueue<String>(
           messaging!.onRegistered,
@@ -164,8 +168,9 @@ void main() {
       test('verify delegate method is called', () async {
         const fid = 'test-fid';
 
-        when(kMockMessagingPlatform.onUnregistered)
-            .thenAnswer((_) => Stream<String>.fromIterable(<String>[fid]));
+        when(
+          kMockMessagingPlatform.onUnregistered,
+        ).thenAnswer((_) => Stream<String>.fromIterable(<String>[fid]));
 
         final StreamQueue<String> changes = StreamQueue<String>(
           messaging!.onUnregistered,
@@ -262,8 +267,9 @@ void main() {
 
     group('setAutoInitEnabled', () {
       test('verify delegate method is called with correct args', () async {
-        when(kMockMessagingPlatform.setAutoInitEnabled(any))
-            .thenAnswer((_) => Future<void>.value());
+        when(
+          kMockMessagingPlatform.setAutoInitEnabled(any),
+        ).thenAnswer((_) => Future<void>.value());
 
         await messaging!.setAutoInitEnabled(false);
         verify(kMockMessagingPlatform.setAutoInitEnabled(false));
@@ -288,8 +294,9 @@ void main() {
       });
 
       test('verify delegate method is called with correct args', () async {
-        when(kMockMessagingPlatform.subscribeToTopic(any))
-            .thenAnswer((_) => Future<void>.value());
+        when(
+          kMockMessagingPlatform.subscribeToTopic(any),
+        ).thenAnswer((_) => Future<void>.value());
 
         const topic = 'test-topic';
 
@@ -298,8 +305,9 @@ void main() {
       });
     });
     group('unsubscribeFromTopic', () {
-      when(kMockMessagingPlatform.unsubscribeFromTopic(any))
-          .thenAnswer((_) => Future<void>.value());
+      when(
+        kMockMessagingPlatform.unsubscribeFromTopic(any),
+      ).thenAnswer((_) => Future<void>.value());
       test('verify delegate method is called with correct args', () async {
         const topic = 'test-topic';
 

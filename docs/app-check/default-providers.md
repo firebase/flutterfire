@@ -79,8 +79,8 @@ Future<void> main() async {
   await Firebase.initializeApp();
   await FirebaseAppCheck.instance.activate(
     // You can also use a `ReCaptchaEnterpriseProvider` provider instance as an
-    // argument for `webProvider`
-    webProvider: ReCaptchaV3Provider('recaptcha-v3-site-key'),
+    // argument for `providerWeb`
+    providerWeb: ReCaptchaV3Provider('recaptcha-v3-site-key'),
     // Default provider for Android is the Play Integrity provider. You can use the "providerAndroid" parameter to choose
     // your preferred provider. Choose from:
     // 1. AndroidDebugProvider for debug environments
@@ -91,8 +91,13 @@ Future<void> main() async {
     // 1. AppleDebugProvider for debug environments
     // 2. AppleDeviceCheckProvider
     // 3. AppleAppAttestProvider
-    // 4. AppleAppAttestProviderWithDeviceCheckFallback (App Attest provider is only available on iOS 14.0+, macOS 14.0+)
+    // 4. AppleAppAttestWithDeviceCheckFallbackProvider (App Attest provider is only available on iOS 14.0+, macOS 14.0+)
     providerApple: AppleAppAttestProvider(),
+    // Default provider for Windows is the debug provider. Use `providerWindows`
+    // to choose:
+    // 1. WindowsDebugProvider for development (pass a console-registered token)
+    // 2. WindowsCustomProvider for production token minting via your backend
+    providerWindows: WindowsDebugProvider(debugToken: 'your-debug-token'),
   );
   runApp(App());
 }
@@ -131,6 +136,30 @@ FirebaseApp.configure()
 This limitation is easiest to miss on a simulator, where the Apple SDK
 already defaults to the debug provider. See
 [flutterfire#18613](https://github.com/firebase/flutterfire/issues/18613).
+
+### Leaving out the reCAPTCHA Enterprise SDK on iOS {:#without-recaptcha}
+
+With Swift Package Manager, the iOS plugin adds the
+[reCAPTCHA Enterprise SDK](https://github.com/GoogleCloudPlatform/recaptcha-enterprise-mobile-sdk)
+so that `AppleReCaptchaProvider` works without extra setup. If your app uses
+another Apple provider, set the `FIREBASE_APP_CHECK_WITHOUT_RECAPTCHA`
+environment variable to `true` when building to leave the SDK out of the app:
+
+```bash
+FIREBASE_APP_CHECK_WITHOUT_RECAPTCHA=true flutter build ios
+```
+
+If the project was already built, clear the Xcode build state after turning
+the variable on or off by running `flutter clean --include-xcode-workspace`
+(on Flutter versions before 3.50, `flutter clean`). Otherwise Xcode reuses the
+previous package graph: the build fails with a `Missing package product` error
+for reCAPTCHA Enterprise after turning it on, and leaves the SDK out of the app
+after turning it off.
+
+With CocoaPods, the plugin does not add the SDK; to use
+`AppleReCaptchaProvider`, add `pod 'RecaptchaEnterprise'` to your app's
+`Podfile`. Without the SDK, `AppleReCaptchaProvider` configures no provider
+and App Check token requests fail.
 
 ## Next steps
 

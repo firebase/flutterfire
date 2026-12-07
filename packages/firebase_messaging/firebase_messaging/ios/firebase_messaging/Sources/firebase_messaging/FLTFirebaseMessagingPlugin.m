@@ -24,6 +24,12 @@ NSString *const kMessagingArgumentMessage = @"message";
 NSString *const kMessagingArgumentAdditionalData = @"additionalData";
 NSString *const kMessagingPresentationOptionsUserDefaults =
     @"flutter_firebase_messaging_presentation_options";
+NSString *const kMessagingBackgroundMessageHandlerUserDefaults =
+    @"flutter_firebase_messaging_background_message_handler";
+
+// Messages sent to Dart before it has set up its handler on the channel, e.g. a push that made iOS
+// launch the app in the background. Flutter only keeps one by default.
+static const NSInteger kFLTFirebaseMessagingChannelBufferSize = 64;
 
 @implementation FLTFirebaseMessagingPlugin {
   FlutterMethodChannel *_channel;
@@ -35,6 +41,7 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
   // to the initialNotification request
   BOOL _initialNotificationGathered;
   FLTFirebaseMethodCallResult *_initialNotificationResult;
+  BOOL _initialNotificationResolved;
 
   NSString *_initialNotificationID;
   NSString *_notificationOpenedAppID;
@@ -42,6 +49,12 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
 
   // Track if scene delegate connected (for iOS 13+ scene delegate support)
   BOOL _sceneDidConnect;
+
+  // FCM message IDs of the pushes being delivered right now, see beginDeliveringMessage:.
+  NSMutableSet *_messageIDsBeingDelivered;
+
+  // Whether Dart registered a background message handler during this run or the previous one.
+  BOOL _backgroundMessageHandlerRegistered;
 
   // Guard against calling setupNotificationHandling twice
   BOOL _notificationHandlingSetup;
@@ -71,6 +84,27 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
 
 #pragma mark - FlutterPlugin
 
+// Sends a message to Dart. Messages sent before Dart has set up its handler on the channel wait in
+// a buffer that only keeps one by default, so it is enlarged with every message: Flutter drops
+// messages sent before the engine runs Dart, which is when UIScene apps register plugins, so it
+// cannot be done once at registration.
+- (void)invokeDartMethod:(NSString *)method
+               arguments:(id _Nullable)arguments
+                  result:(FlutterResult _Nullable)result {
+  [_channel resizeChannelBuffer:kFLTFirebaseMessagingChannelBufferSize];
+  [_channel invokeMethod:method arguments:arguments result:result];
+}
+
+// Sends a message to onBackgroundMessage. Dart holds a message that arrives before the handler is
+// registered, which is only worth it when the app registers one, so it is told first.
+- (void)invokeBackgroundMessageHandler:(NSDictionary *)message
+                                result:(FlutterResult _Nullable)result {
+  [self invokeDartMethod:@"Messaging#backgroundMessageHandlerExpected"
+               arguments:@(_backgroundMessageHandlerRegistered)
+                  result:nil];
+  [self invokeDartMethod:@"Messaging#onBackgroundMessage" arguments:message result:result];
+}
+
 - (instancetype)init {
   self = [super init];
   if (self) {
@@ -78,6 +112,14 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
     _sceneDidConnect = NO;
     _notificationHandlingSetup = NO;
     _applicationObserverRegistered = NO;
+    _messageIDsBeingDelivered = [NSMutableSet set];
+    // Read and reset once per run: registering the handler again sets it for the next run, so an
+    // app that stops registering one stops being treated as having one. Missing (first run of
+    // this version) counts as registered, to not drop a push before Dart has had a chance.
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    id registered = [defaults objectForKey:kMessagingBackgroundMessageHandlerUserDefaults];
+    _backgroundMessageHandlerRegistered = registered == nil || [registered boolValue];
+    [defaults setBool:NO forKey:kMessagingBackgroundMessageHandlerUserDefaults];
   }
   return self;
 }
@@ -182,22 +224,27 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
   FLTFirebaseMethodCallResult *methodCallResult =
       [FLTFirebaseMethodCallResult createWithSuccess:flutterResult andErrorBlock:errorBlock];
 
+  // Before ensureAPNSTokenSetting: apps register the handler before Firebase is configured.
+  if ([@"Messaging#backgroundMessageHandlerRegistered" isEqualToString:call.method]) {
+    _backgroundMessageHandlerRegistered = YES;
+    [[NSUserDefaults standardUserDefaults] setBool:YES
+                                            forKey:kMessagingBackgroundMessageHandlerUserDefaults];
+    methodCallResult.success(nil);
+    return;
+  }
+
   [self ensureAPNSTokenSetting];
 
   if ([@"Messaging#getInitialMessage" isEqualToString:call.method]) {
     _initialNotificationResult = methodCallResult;
     [self initialNotificationCallback];
 
-  } else if ([@"Messaging#deleteToken" isEqualToString:call.method]) {
-    [self messagingDeleteToken:call.arguments withMethodCallResult:methodCallResult];
   } else if ([@"Messaging#getAPNSToken" isEqualToString:call.method]) {
     [self messagingGetAPNSToken:call.arguments withMethodCallResult:methodCallResult];
   } else if ([@"Messaging#setForegroundNotificationPresentationOptions"
                  isEqualToString:call.method]) {
     [self messagingSetForegroundNotificationPresentationOptions:call.arguments
                                            withMethodCallResult:methodCallResult];
-  } else if ([@"Messaging#getToken" isEqualToString:call.method]) {
-    [self messagingGetToken:call.arguments withMethodCallResult:methodCallResult];
   } else if ([@"Messaging#register" isEqualToString:call.method]) {
     [self messagingRegister:call.arguments withMethodCallResult:methodCallResult];
   } else if ([@"Messaging#unregister" isEqualToString:call.method]) {
@@ -257,36 +304,12 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
 #pragma mark - Firebase Messaging Delegate
 
 - (void)messaging:(nonnull FIRMessaging *)messaging
-    didReceiveRegistrationToken:(nullable NSString *)fcmToken {
-  // Don't crash if the token is reset.
-  if (fcmToken == nil) {
-    return;
-  }
-
-  // Send to Dart.
-  [_channel invokeMethod:@"Messaging#onTokenRefresh" arguments:fcmToken];
-
-  // If the users AppDelegate implements messaging:didReceiveRegistrationToken: then call it as well
-  // so we don't break other libraries.
-  SEL messaging_didReceiveRegistrationTokenSelector =
-      NSSelectorFromString(@"messaging:didReceiveRegistrationToken:");
-  if ([[GULAppDelegateSwizzler sharedApplication].delegate
-          respondsToSelector:messaging_didReceiveRegistrationTokenSelector]) {
-    void (*usersDidReceiveRegistrationTokenIMP)(id, SEL, FIRMessaging *, NSString *) =
-        (typeof(usersDidReceiveRegistrationTokenIMP))&objc_msgSend;
-    usersDidReceiveRegistrationTokenIMP([GULAppDelegateSwizzler sharedApplication].delegate,
-                                        messaging_didReceiveRegistrationTokenSelector, messaging,
-                                        fcmToken);
-  }
-}
-
-- (void)messaging:(nonnull FIRMessaging *)messaging
     didReceiveRegistration:(nullable NSString *)installationId {
   if (installationId == nil) {
     return;
   }
 
-  [_channel invokeMethod:@"Messaging#onRegistered" arguments:installationId];
+  [self invokeDartMethod:@"Messaging#onRegistered" arguments:installationId result:nil];
 
   // If the users AppDelegate implements messaging:didReceiveRegistration: then call it as well
   // so we don't break other libraries.
@@ -304,7 +327,7 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
 
 - (void)messaging:(nonnull FIRMessaging *)messaging
     didUnregister:(nonnull NSString *)installationId {
-  [_channel invokeMethod:@"Messaging#onUnregistered" arguments:installationId];
+  [self invokeDartMethod:@"Messaging#onUnregistered" arguments:installationId result:nil];
 
   // If the users AppDelegate implements messaging:didUnregister: then call it as well
   // so we don't break other libraries.
@@ -579,30 +602,43 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
   if (messageID && !shouldCheckForDuplicate) {
     NSDictionary *notificationDict =
         [FLTFirebaseMessagingPlugin NSDictionaryFromUNNotification:notification];
-    [_channel invokeMethod:@"Messaging#onMessage" arguments:notificationDict];
+    [self invokeDartMethod:@"Messaging#onMessage" arguments:notificationDict result:nil];
   }
 
-  // Forward on to any other delegates amd allow them to control presentation behavior.
+  // When AppDelegate owns UNUserNotificationCenter, Flutter forwards this callback to every
+  // plugin with the same completion handler. The first call decides the banner. None suppresses
+  // every later plugin, including a local notification whose payload copied gcm.message_id.
+  // See #18699.
+  //
+  // Call the handler when:
+  //   - another delegate was replaced and must receive the callback, or
+  //   - this plugin is the notification center delegate, so nobody else will answer, or
+  //   - Flutter forwarded a remote FCM notification (aps + gcm.message_id). Always answer,
+  //     including with None, so a foreground FCM notification stays hidden unless the app
+  //     opted in via setForegroundNotificationPresentationOptions. Leave a forwarded local
+  //     notification unanswered so the plugin that posted it can present it.
+  BOOL ownsNotificationCenter = (center.delegate == self);
+  BOOL isRemoteFCMNotification = (messageID != nil && userInfo[@"aps"] != nil);
+  UNNotificationPresentationOptions presentationOptions = UNNotificationPresentationOptionNone;
+  NSDictionary *persistedOptions = [[NSUserDefaults standardUserDefaults]
+      dictionaryForKey:kMessagingPresentationOptionsUserDefaults];
+  if (persistedOptions != nil) {
+    if ([persistedOptions[@"alert"] isEqual:@(YES)]) {
+      presentationOptions |= UNNotificationPresentationOptionAlert;
+    }
+    if ([persistedOptions[@"badge"] isEqual:@(YES)]) {
+      presentationOptions |= UNNotificationPresentationOptionBadge;
+    }
+    if ([persistedOptions[@"sound"] isEqual:@(YES)]) {
+      presentationOptions |= UNNotificationPresentationOptionSound;
+    }
+  }
   if (_originalNotificationCenterDelegate != nil &&
       _originalNotificationCenterDelegateRespondsTo.willPresentNotification) {
     [_originalNotificationCenterDelegate userNotificationCenter:center
                                         willPresentNotification:notification
                                           withCompletionHandler:completionHandler];
-  } else {
-    UNNotificationPresentationOptions presentationOptions = UNNotificationPresentationOptionNone;
-    NSDictionary *persistedOptions = [[NSUserDefaults standardUserDefaults]
-        dictionaryForKey:kMessagingPresentationOptionsUserDefaults];
-    if (persistedOptions != nil) {
-      if ([persistedOptions[@"alert"] isEqual:@(YES)]) {
-        presentationOptions |= UNNotificationPresentationOptionAlert;
-      }
-      if ([persistedOptions[@"badge"] isEqual:@(YES)]) {
-        presentationOptions |= UNNotificationPresentationOptionBadge;
-      }
-      if ([persistedOptions[@"sound"] isEqual:@(YES)]) {
-        presentationOptions |= UNNotificationPresentationOptionSound;
-      }
-    }
+  } else if (ownsNotificationCenter || isRemoteFCMNotification) {
     completionHandler(presentationOptions);
   }
 
@@ -635,26 +671,45 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
   }
 #endif
 
-  if (_initialNotification != nil &&
-      [_initialNotificationID isEqualToString:_notificationOpenedAppID]) {
-    _initialNotification = notificationDict;
-    [self initialNotificationCallback];
+  BOOL tappedInitialNotification =
+      _notificationOpenedAppID != nil &&
+      [_initialNotificationID isEqualToString:_notificationOpenedAppID];
+
+  BOOL initialNotificationResolved;
+  @synchronized(self) {
+    initialNotificationResolved = _initialNotificationResolved;
+  }
+
+  if (tappedInitialNotification && _initialNotification != nil) {
+    if (!initialNotificationResolved) {
+      _initialNotification = notificationDict;
+      [self initialNotificationCallback];
+    } else {
+      // Dart calls getInitialMessage() once, so a tap after it resolved null (the stored push
+      // launched the app in the background) must go through onMessageOpenedApp. See #18793.
+      _initialNotification = nil;
+      tappedInitialNotification = NO;
+    }
   }
 
   // We only want to handle FCM notifications and stop firing `onMessageOpenedApp()` when app is
   // coming from a terminated state.
-  if (_notificationOpenedAppID != nil &&
-      ![_initialNotificationID isEqualToString:_notificationOpenedAppID]) {
-    [_channel invokeMethod:@"Messaging#onMessageOpenedApp" arguments:notificationDict];
+  if (_notificationOpenedAppID != nil && !tappedInitialNotification) {
+    [self invokeDartMethod:@"Messaging#onMessageOpenedApp" arguments:notificationDict result:nil];
   }
 
-  // Forward on to any other delegates.
+  // Same ownership rule as willPresentNotification. Calling the shared handler consumes the
+  // tap. A local notification may copy gcm.message_id; aps is what APNs puts on a remote one.
+  // See #18699.
+  BOOL ownsNotificationCenter = (center.delegate == self);
+  BOOL isRemoteFCMNotification =
+      (_notificationOpenedAppID != nil && remoteNotification[@"aps"] != nil);
   if (_originalNotificationCenterDelegate != nil &&
       _originalNotificationCenterDelegateRespondsTo.didReceiveNotificationResponse) {
     [_originalNotificationCenterDelegate userNotificationCenter:center
                                  didReceiveNotificationResponse:response
                                           withCompletionHandler:completionHandler];
-  } else {
+  } else if (ownsNotificationCenter || isRemoteFCMNotification) {
     completionHandler();
   }
 }
@@ -692,11 +747,9 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
     _apnsToken = deviceToken;
     return;
   }
-#ifdef DEBUG
-  [messaging setAPNSToken:deviceToken type:FIRMessagingAPNSTokenTypeSandbox];
-#else
-  [messaging setAPNSToken:deviceToken type:FIRMessagingAPNSTokenTypeProd];
-#endif
+  // Unknown reads aps-environment from the provisioning profile. DEBUG is not
+  // that environment: a release build can still be development-signed.
+  [messaging setAPNSToken:deviceToken type:FIRMessagingAPNSTokenTypeUnknown];
 }
 
 #if TARGET_OS_OSX
@@ -720,19 +773,54 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
         [FLTFirebaseMessagingPlugin remoteMessageUserInfoToDict:userInfo];
 
     if ([NSApplication sharedApplication].isActive) {
-      [_channel invokeMethod:@"Messaging#onMessage" arguments:notificationDict];
+      [self invokeDartMethod:@"Messaging#onMessage" arguments:notificationDict result:nil];
     } else {
-      [_channel invokeMethod:@"Messaging#onBackgroundMessage" arguments:notificationDict];
+      [self invokeBackgroundMessageHandler:notificationDict result:nil];
     }
   }
 }
 #endif
 
 #if !TARGET_OS_OSX
+// A push reaches the method below twice in the same call from iOS: through the GoogleUtilities app
+// delegate proxy (registerAppDelegateInterceptor) and through Flutter's plugin app delegate
+// forwarding (addApplicationDelegate). Returns NO for the second one so the message is only
+// forwarded to Dart once. The ID is forgotten right after, so a later push that reuses it is
+// handled again.
+- (BOOL)beginDeliveringMessage:(NSDictionary *)userInfo {
+  id messageID = userInfo[@"gcm.message_id"];
+  @synchronized(self) {
+    if ([_messageIDsBeingDelivered containsObject:messageID]) {
+      return NO;
+    }
+    [_messageIDsBeingDelivered addObject:messageID];
+  }
+  dispatch_async(dispatch_get_main_queue(), ^{
+    @synchronized(self) {
+      [self->_messageIDsBeingDelivered removeObject:messageID];
+    }
+  });
+  return YES;
+}
+
 // Called for silent messages (i.e. data only) in the foreground & background
 - (BOOL)application:(UIApplication *)application
     didReceiveRemoteNotification:(NSDictionary *)userInfo
           fetchCompletionHandler:(void (^)(UIBackgroundFetchResult result))completionHandler {
+  if (![self isKindOfClass:[FLTFirebaseMessagingPlugin class]]) {
+    // This implementation was copied onto the app delegate (see
+    // setupNotificationHandlingWithRemoteNotification:), so `self` is the app delegate. Hand the
+    // call to where FlutterAppDelegate forwards it, so the other plugins get it too, or else to
+    // this plugin.
+    SEL selector = @selector(application:didReceiveRemoteNotification:fetchCompletionHandler:);
+    id<FlutterApplicationLifeCycleDelegate> target = [self forwardingTargetForSelector:selector];
+    if (target == nil || target == (id)self || ![target respondsToSelector:selector]) {
+      target = [FLTFirebaseMessagingPlugin sharedInstance];
+    }
+    return [target application:application
+        didReceiveRemoteNotification:userInfo
+              fetchCompletionHandler:completionHandler];
+  }
 #if __has_include(<FirebaseAuth/FirebaseAuth.h>)
   if ([FIRApp defaultApp] != nil && [[FIRAuth auth] canHandleNotification:userInfo]) {
     completionHandler(UIBackgroundFetchResultNoData);
@@ -743,6 +831,12 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
       [FLTFirebaseMessagingPlugin remoteMessageUserInfoToDict:userInfo];
   // Only handle notifications from FCM.
   if (userInfo[@"gcm.message_id"]) {
+    if (![self beginDeliveringMessage:userInfo]) {
+      // Still complete this delivery: the GoogleUtilities proxy only calls the system completion
+      // handler once every delivery it made has completed.
+      completionHandler(UIBackgroundFetchResultNoData);
+      return YES;
+    }
     // For scene delegate apps: if this notification arrives during cold launch
     // (before initial notification gathering is complete) and no notification was found
     // in connectionOptions, this is the notification that caused the launch.
@@ -785,25 +879,24 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
                        }
                      });
 
-      [_channel invokeMethod:@"Messaging#onBackgroundMessage"
-                   arguments:notificationDict
-                      result:^(id _Nullable result) {
-                        @synchronized(self) {
-                          if (completed == NO) {
-                            completed = YES;
-                            completionHandler(UIBackgroundFetchResultNewData);
-                            if (backgroundTaskId != UIBackgroundTaskInvalid) {
-                              [application endBackgroundTask:backgroundTaskId];
-                              backgroundTaskId = UIBackgroundTaskInvalid;
-                            }
-                          }
-                        }
-                      }];
+      [self invokeBackgroundMessageHandler:notificationDict
+                                    result:^(id _Nullable result) {
+                                      @synchronized(self) {
+                                        if (completed == NO) {
+                                          completed = YES;
+                                          completionHandler(UIBackgroundFetchResultNewData);
+                                          if (backgroundTaskId != UIBackgroundTaskInvalid) {
+                                            [application endBackgroundTask:backgroundTaskId];
+                                            backgroundTaskId = UIBackgroundTaskInvalid;
+                                          }
+                                        }
+                                      }
+                                    }];
     } else {
       // If "alert" (i.e. notification) is present in userInfo, this will be called by the other
       // "Messaging#onMessage" channel handler
       if (userInfo[@"aps"] != nil && userInfo[@"aps"][@"alert"] == nil) {
-        [_channel invokeMethod:@"Messaging#onMessage" arguments:notificationDict];
+        [self invokeDartMethod:@"Messaging#onMessage" arguments:notificationDict result:nil];
       }
       completionHandler(UIBackgroundFetchResultNoData);
     }
@@ -963,25 +1056,6 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
   }];
 }
 
-- (void)messagingGetToken:(id)arguments withMethodCallResult:(FLTFirebaseMethodCallResult *)result {
-  FIRMessaging *messaging = [FIRMessaging messaging];
-
-  // Keep behavior consistent with android platform, newly retrieved tokens are streamed via
-  // onTokenRefresh
-  bool refreshToken = messaging.FCMToken == nil ? YES : NO;
-  [messaging tokenWithCompletion:^(NSString *_Nullable token, NSError *_Nullable error) {
-    if (error != nil) {
-      result.error(nil, nil, nil, error);
-    } else {
-      if (refreshToken) {
-        [self->_channel invokeMethod:@"Messaging#onTokenRefresh" arguments:token];
-      }
-
-      result.success(@{@"token" : token});
-    }
-  }];
-}
-
 - (void)messagingGetAPNSToken:(id)arguments
          withMethodCallResult:(FLTFirebaseMethodCallResult *)result {
   NSData *apnsToken = [FIRMessaging messaging].APNSToken;
@@ -990,18 +1064,6 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
   } else {
     result.success(@{@"token" : [NSNull null]});
   }
-}
-
-- (void)messagingDeleteToken:(id)arguments
-        withMethodCallResult:(FLTFirebaseMethodCallResult *)result {
-  FIRMessaging *messaging = [FIRMessaging messaging];
-  [messaging deleteTokenWithCompletion:^(NSError *_Nullable error) {
-    if (error != nil) {
-      result.error(nil, nil, nil, error);
-    } else {
-      result.success(nil);
-    }
-  }];
 }
 
 - (void)messagingRegister:(id)arguments withMethodCallResult:(FLTFirebaseMethodCallResult *)result {
@@ -1390,17 +1452,15 @@ NSString *const kMessagingPresentationOptionsUserDefaults =
   FIRMessaging *messaging = [FIRMessaging messaging];
 
   if (messaging.isAutoInitEnabled && messaging.APNSToken == nil && _apnsToken != nil) {
-#ifdef DEBUG
-    [messaging setAPNSToken:_apnsToken type:FIRMessagingAPNSTokenTypeSandbox];
-#else
-    [messaging setAPNSToken:_apnsToken type:FIRMessagingAPNSTokenTypeProd];
-#endif
+    // Same profile detection as didRegisterForRemoteNotificationsWithDeviceToken:.
+    [messaging setAPNSToken:_apnsToken type:FIRMessagingAPNSTokenTypeUnknown];
     _apnsToken = nil;
   }
 }
 
 - (nullable NSDictionary *)copyInitialNotification {
   @synchronized(self) {
+    _initialNotificationResolved = YES;
 #if TARGET_OS_OSX
     _missedApplicationDidFinishLaunchingNotification = NO;
 #endif

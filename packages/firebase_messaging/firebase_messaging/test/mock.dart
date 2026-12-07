@@ -31,8 +31,9 @@ void setupFirebaseMessagingMocks() {
 
   // Mock Platform Interface Methods
   // ignore: invalid_use_of_protected_member
-  when(kMockMessagingPlatform.delegateFor(app: anyNamed('app')))
-      .thenReturn(kMockMessagingPlatform);
+  when(
+    kMockMessagingPlatform.delegateFor(app: anyNamed('app')),
+  ).thenReturn(kMockMessagingPlatform);
   // ignore: invalid_use_of_protected_member
   when(
     kMockMessagingPlatform.setInitialValues(

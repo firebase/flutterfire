@@ -57,6 +57,7 @@ jobs:
           melos-run-bootstrap: 'true'
       - name: 'Validate Generated SPM Versions'
         run: |
+          melos run test:spm-generator
           dart run scripts/generate_versions_spm.dart
           git diff --exit-code -- ':(glob)packages/**/Package.swift'
       - name: 'Run Analyze'
@@ -77,6 +78,9 @@ jobs:
       - name: 'Validate Workspace'
         if: always()
         run: melos run validate:workspace
+      - name: 'Validate Wasm Imports'
+        if: always()
+        run: melos run validate:wasm-imports
       # Note `pubspec_overrides.yaml` is not taken into account by
       # `pub publish --dry-run`, which is why this used to live in its own job -
       # the setup is identical either way, so the split bought nothing.
@@ -137,7 +141,7 @@ jobs:
       - uses: bluefireteam/melos-action@b79b63bcd183f823740a7976cbdb4b0fc95a0eb8
         with:
           melos-version: '5.3.0'
-      - uses: Homebrew/actions/setup-homebrew@e99025eb970cfa124b8284a35463d87426917478
+      - uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022
       - name: 'Install Tools'
         run: |
           alias python=python3
@@ -151,6 +155,9 @@ jobs:
           swiftformat --version
       - name: 'Dart, Java, Objective-C and Swift'
         run: |
+          # See prime_format_package_config.dart. Without this, Flutter 3.50
+          # makes the formatter pub-get every package and the job times out.
+          dart .github/workflows/scripts/prime_format_package_config.dart
           flutter pub global run flutter_plugin_tools format --base-branch=origin/main
           ./.github/workflows/scripts/validate-formatting.sh
 
@@ -188,9 +195,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
-    timeout-minutes: 35
+    # Two iOS builds: the default one and the reCAPTCHA opt-out one.
+    timeout-minutes: 50
     env:
-      FLUTTER_DEPENDENCIES: "cloud_firestore firebase_remote_config cloud_functions firebase_database firebase_auth firebase_storage firebase_analytics firebase_messaging firebase_app_check firebase_in_app_messaging firebase_performance firebase_crashlytics firebase_ml_model_downloader firebase_app_installations firebase_ai"
+      FLUTTER_DEPENDENCIES: "cloud_firestore firebase_remote_config cloud_functions firebase_database firebase_auth firebase_storage firebase_analytics firebase_messaging firebase_app_check firebase_in_app_messaging firebase_performance firebase_crashlytics firebase_app_installations firebase_ai"
       PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -207,11 +215,52 @@ jobs:
           flutter pub add $FLUTTER_DEPENDENCIES
           cd ../../../..
       - name: 'Swift Integration Setup'
-        run: flutter config --enable-swift-package-manager
+        run: |
+          flutter config --enable-swift-package-manager
+          ./.github/workflows/scripts/link-example-plugin-package-deps.sh packages/firebase_core/firebase_core/example ios
       - name: 'Build iOS App with Swift Package Manager'
         run: |
           dart ./.github/workflows/scripts/generate-dummy-firebase-configs.dart
           dart ./.github/workflows/scripts/swift-integration.dart --platform=ios $FLUTTER_DEPENDENCIES
+      # firebase_app_check's Package.swift adds the reCAPTCHA Enterprise SDK
+      # unless FIREBASE_APP_CHECK_WITHOUT_RECAPTCHA=true. The two checks below
+      # pin both sides of that condition: the default build must embed the SDK
+      # and the opt-out build must build without it and not embed it.
+      - name: 'Check iOS App embeds reCAPTCHA Enterprise by default'
+        run: |
+          app=packages/firebase_core/firebase_core/example/build/ios/iphoneos/Runner.app
+          test -d "$app"
+          found=$(find "$app" -iname '*recaptcha*')
+          if [ -z "$found" ]; then
+            echo "::error::No reCAPTCHA Enterprise SDK in $app; the default Swift Package Manager build should embed it."
+            exit 1
+          fi
+          echo "$found"
+      - name: 'Build iOS App with Swift Package Manager without reCAPTCHA Enterprise'
+        env:
+          FIREBASE_APP_CHECK_WITHOUT_RECAPTCHA: 'true'
+        run: |
+          cd packages/firebase_core/firebase_core/example
+          # Xcode caches the default build's package graph in DerivedData,
+          # which flutter clean keeps, and then fails with a "Missing package
+          # product" error for reCAPTCHA Enterprise. Delete this app's
+          # DerivedData; flutter clean empties build/.
+          flutter clean
+          workspace="$PWD/ios/Runner.xcworkspace"
+          for dir in "$HOME"/Library/Developer/Xcode/DerivedData/Runner-*; do
+            if [ "$(plutil -extract WorkspacePath raw "$dir/info.plist" 2>/dev/null)" = "$workspace" ]; then
+              rm -rf "$dir"
+            fi
+          done
+          flutter build ios --no-codesign
+          app=build/ios/iphoneos/Runner.app
+          test -d "$app"
+          found=$(find "$app" -iname '*recaptcha*')
+          if [ -n "$found" ]; then
+            echo "$found"
+            echo "::error::reCAPTCHA Enterprise SDK is embedded in $app although FIREBASE_APP_CHECK_WITHOUT_RECAPTCHA=true."
+            exit 1
+          fi
 
   swift-integration-macos:
     needs: changes
@@ -219,7 +268,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 35
     env:
-      FLUTTER_DEPENDENCIES: "cloud_firestore firebase_remote_config cloud_functions firebase_database firebase_auth firebase_storage firebase_analytics firebase_messaging firebase_app_check firebase_in_app_messaging firebase_performance firebase_crashlytics firebase_ml_model_downloader firebase_app_installations firebase_ai"
+      FLUTTER_DEPENDENCIES: "cloud_firestore firebase_remote_config cloud_functions firebase_database firebase_auth firebase_storage firebase_analytics firebase_messaging firebase_app_check firebase_in_app_messaging firebase_performance firebase_crashlytics firebase_app_installations firebase_ai"
       PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -236,11 +285,10 @@ jobs:
           flutter pub add $FLUTTER_DEPENDENCIES
           cd ../../../..
       - name: 'Swift Integration Setup'
-        run: flutter config --enable-swift-package-manager
+        run: |
+          flutter config --enable-swift-package-manager
+          ./.github/workflows/scripts/link-example-plugin-package-deps.sh packages/firebase_core/firebase_core/example macos
       - name: 'Build macOS App with Swift Package Manager'
-        # The script drops firebase_messaging from the example app before the
-        # macOS build; with iOS in its own job that no longer has to happen
-        # after a successful iOS build in the same checkout.
         run: |
           dart ./.github/workflows/scripts/generate-dummy-firebase-configs.dart
           dart ./.github/workflows/scripts/swift-integration.dart --platform=macos $FLUTTER_DEPENDENCIES
@@ -259,7 +307,25 @@ jobs:
       - name: 'Flutter Test'
         run: melos run test --no-select
       - name: 'Flutter Test - Web'
+        if: ${{ !cancelled() }}
         run: melos run test:web --no-select
+      - name: 'Flutter Test - Web (Wasm)'
+        if: ${{ !cancelled() }}
+        run: melos run test:web:wasm --no-select
+      - name: 'Flutter Test - Browser'
+        if: ${{ !cancelled() }}
+        run: melos run test:browser --no-select
+
+  # Resolves a local Swift package fixture. The rewrite unit test runs in
+  # analyze; this job needs Xcode, and it does not bootstrap Flutter.
+  # `melos run test:spm-sdk-pin` is the same script.
+  spm_sdk_pin:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check firebase_core selects the Swift package SDK version
+        run: ./scripts/verify_spm_sdk_pin.sh
 
   # Ruby, not Dart: crashlytics_add_upload_symbols_test.rb checks the generated
   # Xcode Run Script. It only needs the xcodeproj gem, so it stays off the

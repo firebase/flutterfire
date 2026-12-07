@@ -10,11 +10,6 @@ import com.google.firebase.messaging.RemoteMessage;
 
 public class FlutterFirebaseMessagingService extends FirebaseMessagingService {
   @Override
-  public void onNewToken(@NonNull String token) {
-    FlutterFirebaseTokenLiveData.getInstance().postToken(token);
-  }
-
-  @Override
   public void onRegistered(@NonNull String installationId) {
     FlutterFirebaseRegisteredLiveData.getInstance().postFid(installationId);
   }

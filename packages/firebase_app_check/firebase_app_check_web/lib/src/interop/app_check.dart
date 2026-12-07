@@ -14,6 +14,35 @@ import 'app_check_interop.dart' as app_check_interop;
 
 export 'app_check_interop.dart';
 
+/// Configures the global `FIREBASE_APPCHECK_DEBUG_TOKEN` variable used by the
+/// Firebase JS SDK when initializing a debug App Check provider.
+///
+/// An explicit non-empty [debugToken] overrides any existing global value;
+/// otherwise an existing non-empty string on `globalContext` is preserved
+/// instead of overwriting it with `true`.
+@visibleForTesting
+void configureWebDebugTokenGlobal(String? debugToken) {
+  if (debugToken != null && debugToken.isNotEmpty) {
+    globalContext.setProperty(
+      'FIREBASE_APPCHECK_DEBUG_TOKEN'.toJS,
+      debugToken.toJS,
+    );
+    return;
+  }
+
+  final existing = globalContext.getProperty<JSAny?>(
+    'FIREBASE_APPCHECK_DEBUG_TOKEN'.toJS,
+  );
+  if (existing != null &&
+      existing.isDefinedAndNotNull &&
+      existing.isA<JSString>() &&
+      (existing as JSString).toDart.isNotEmpty) {
+    return;
+  }
+
+  globalContext.setProperty('FIREBASE_APPCHECK_DEBUG_TOKEN'.toJS, true.toJS);
+}
+
 /// Given an AppJSImp, return the AppCheck instance.
 AppCheck? getAppCheckInstance([App? app, WebProvider? provider]) {
   app_check_interop.ReCaptchaProvider? jsProvider;
@@ -23,25 +52,16 @@ AppCheck? getAppCheckInstance([App? app, WebProvider? provider]) {
   } else if (provider is WebDebugProvider) {
     // Set the debug token global before initializing App Check.
     // The Firebase JS SDK reads this and creates a DebugProvider internally.
-    if (provider.debugToken != null) {
-      globalContext.setProperty(
-        'FIREBASE_APPCHECK_DEBUG_TOKEN'.toJS,
-        provider.debugToken!.toJS,
-      );
-    } else {
-      globalContext.setProperty(
-        'FIREBASE_APPCHECK_DEBUG_TOKEN'.toJS,
-        true.toJS,
-      );
-    }
+    configureWebDebugTokenGlobal(provider.debugToken);
     // A provider is still required by initializeAppCheck, but the debug
     // token global overrides it.
     jsProvider = app_check_interop.ReCaptchaV3Provider('debug'.toJS);
   } else if (provider is ReCaptchaV3Provider) {
     jsProvider = app_check_interop.ReCaptchaV3Provider(provider.siteKey.toJS);
   } else if (provider is ReCaptchaEnterpriseProvider) {
-    jsProvider =
-        app_check_interop.ReCaptchaEnterpriseProvider(provider.siteKey.toJS);
+    jsProvider = app_check_interop.ReCaptchaEnterpriseProvider(
+      provider.siteKey.toJS,
+    );
   } else {
     throw ArgumentError(
       'A `WebProvider` is required for `activate()` to initialise App Check on the web platform',
@@ -69,7 +89,7 @@ class AppCheck extends JsObjectWrapper<app_check_interop.AppCheckJsImpl> {
   }
 
   AppCheck._fromJsObject(app_check_interop.AppCheckJsImpl jsObject)
-      : super.fromJsObject(jsObject);
+    : super.fromJsObject(jsObject);
 
   void setTokenAutoRefreshEnabled(bool isTokenAutoRefreshEnabled) =>
       app_check_interop.setTokenAutoRefreshEnabled(
@@ -79,8 +99,7 @@ class AppCheck extends JsObjectWrapper<app_check_interop.AppCheckJsImpl> {
 
   Future<app_check_interop.AppCheckTokenResultJsImpl> getToken(
     bool? forceRefresh,
-  ) =>
-      app_check_interop.getToken(jsObject, forceRefresh?.toJS).toDart;
+  ) => app_check_interop.getToken(jsObject, forceRefresh?.toJS).toDart;
 
   Future<app_check_interop.AppCheckTokenResultJsImpl> getLimitedUseToken() =>
       app_check_interop.getLimitedUseToken(jsObject).toDart;
@@ -88,11 +107,11 @@ class AppCheck extends JsObjectWrapper<app_check_interop.AppCheckJsImpl> {
   JSFunction? _idTokenChangedUnsubscribe;
 
   StreamController<app_check_interop.AppCheckTokenResultJsImpl>?
-      get idTokenChangedController => _idTokenChangedController;
+  get idTokenChangedController => _idTokenChangedController;
 
   StreamController<app_check_interop.AppCheckTokenResultJsImpl>?
-      // ignore: close_sinks
-      _idTokenChangedController;
+  // ignore: close_sinks
+  _idTokenChangedController;
 
   // purely for debug mode and tracking listeners to clean up on "hot restart"
   final Map<String, int> _tokenListeners = {};
@@ -117,11 +136,12 @@ class AppCheck extends JsObjectWrapper<app_check_interop.AppCheckJsImpl> {
     if (_idTokenChangedController == null) {
       final nextWrapper =
           ((app_check_interop.AppCheckTokenResultJsImpl result) {
-        _idTokenChangedController!.add(result);
-      }).toJS;
+            _idTokenChangedController!.add(result);
+          }).toJS;
 
-      final errorWrapper =
-          ((JSError e) => _idTokenChangedController!.addError(e)).toJS;
+      final errorWrapper = ((JSError e) => _idTokenChangedController!.addError(
+        e,
+      )).toJS;
 
       void startListen() {
         _idTokenChangedUnsubscribe = app_check_interop.onTokenChanged(
@@ -139,12 +159,10 @@ class AppCheck extends JsObjectWrapper<app_check_interop.AppCheckJsImpl> {
         removeWindowsListener(appCheckWindowsKey);
       }
 
-      _idTokenChangedController = StreamController<
-          app_check_interop.AppCheckTokenResultJsImpl>.broadcast(
-        onListen: startListen,
-        onCancel: stopListen,
-        sync: true,
-      );
+      _idTokenChangedController =
+          StreamController<
+            app_check_interop.AppCheckTokenResultJsImpl
+          >.broadcast(onListen: startListen, onCancel: stopListen, sync: true);
     }
 
     return _idTokenChangedController!.stream;

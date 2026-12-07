@@ -27,7 +27,8 @@ class Timestamp {
       throw Exception('Invalid Date provided!');
     }
     DateTime dateTime = DateTime.parse(date);
-    seconds = dateTime.millisecondsSinceEpoch ~/ 1000;
+    // Round down; `~/` would put fractional times before 1970 a second late.
+    seconds = (dateTime.millisecondsSinceEpoch / 1000).floor();
     String nanoStr = '';
     int dotIdx = date.indexOf('.');
     if (dotIdx > -1) {
@@ -45,13 +46,14 @@ class Timestamp {
   }
 
   String toJson() {
-    String secondsStr =
-        DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true)
-            .toIso8601String();
+    String secondsStr = DateTime.fromMillisecondsSinceEpoch(
+      seconds * 1000,
+      isUtc: true,
+    ).toIso8601String();
     if (nanoseconds == 0) {
       return secondsStr;
     }
-    String nanoStr = nanoseconds.toString().padRight(9, '0');
+    String nanoStr = nanoseconds.toString().padLeft(9, '0');
     return '${secondsStr.substring(0, 19)}.${nanoStr}Z';
   }
 
