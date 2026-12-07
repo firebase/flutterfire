@@ -109,7 +109,6 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
           );
           break;
         case 'Messaging#onTokenRefresh':
-          // Ignored so a leftover callback does not throw UnimplementedError.
           break;
         case 'Messaging#onMessage':
           Map<String, dynamic> messageMap = Map<String, dynamic>.from(
