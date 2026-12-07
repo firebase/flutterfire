@@ -1,0 +1,179 @@
+name: 'Setup Flutter (self-hosted Linux)'
+description: >-
+  Downloads, verifies, and caches the Flutter SDK from the official Flutter
+  release archive using only actions/cache and standard Linux tools.
+
+inputs:
+  channel:
+    description: 'Flutter release channel (stable, beta, master).'
+    required: false
+    default: 'stable'
+  flutter-version:
+    description: 'Pinned Flutter version. Empty resolves the latest on the channel.'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Ensure Flutter Linux prerequisites
+      shell: bash
+      run: |
+        set -euo pipefail
+        missing=()
+        command -v curl >/dev/null 2>&1 || missing+=(curl)
+        command -v git >/dev/null 2>&1 || missing+=(git)
+        command -v unzip >/dev/null 2>&1 || missing+=(unzip)
+        command -v zip >/dev/null 2>&1 || missing+=(zip)
+        command -v xz >/dev/null 2>&1 || missing+=(xz-utils)
+        command -v python3 >/dev/null 2>&1 || missing+=(python3)
+        if command -v dpkg >/dev/null 2>&1; then
+          dpkg -s ca-certificates >/dev/null 2>&1 || missing+=(ca-certificates)
+          dpkg -s libglu1-mesa >/dev/null 2>&1 || missing+=(libglu1-mesa)
+        fi
+        if (( ${#missing[@]} > 0 )); then
+          SUDO=""
+          if [ "$(id -u)" -ne 0 ]; then
+            SUDO="sudo"
+          fi
+          $SUDO apt-get update -qq
+          $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+        fi
+
+    - id: resolve
+      name: Resolve Flutter release metadata
+      shell: bash
+      env:
+        FLUTTER_CHANNEL: ${{ inputs.channel }}
+        FLUTTER_VERSION: ${{ inputs.flutter-version }}
+        RUNNER_ARCH_VAL: ${{ runner.arch }}
+      run: |
+        set -euo pipefail
+        MANIFEST="${RUNNER_TEMP:-/tmp}/flutter_releases_linux.json"
+        curl -fsSL --retry 3 --retry-delay 2 --max-time 60 \
+          -o "$MANIFEST" \
+          "https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json"
+        MANIFEST="$MANIFEST" python3 - <<'PY' >> "$GITHUB_OUTPUT"
+        import json, os, sys
+
+        channel = os.environ["FLUTTER_CHANNEL"].strip() or "stable"
+        requested = os.environ["FLUTTER_VERSION"].strip()
+        runner_arch = os.environ["RUNNER_ARCH_VAL"].strip().upper()
+        dart_arch = "arm64" if runner_arch == "ARM64" else "x64"
+
+        with open(os.environ["MANIFEST"], encoding="utf-8") as f:
+            data = json.load(f)
+
+        base_url = data["base_url"].rstrip("/")
+        releases = data["releases"]
+
+        def matches_arch(rel):
+            return rel.get("dart_sdk_arch", "x64") == dart_arch
+
+        chosen = None
+        if requested:
+            for rel in releases:
+                if rel.get("version") == requested and rel.get("channel") == channel and matches_arch(rel):
+                    chosen = rel
+                    break
+            if chosen is None:
+                for rel in releases:
+                    if rel.get("version") == requested and matches_arch(rel):
+                        chosen = rel
+                        break
+        else:
+            current_hash = data.get("current_release", {}).get(channel)
+            if not current_hash:
+                sys.exit(f"Unknown Flutter channel: {channel}")
+            for rel in releases:
+                if rel.get("hash") == current_hash and rel.get("channel") == channel and matches_arch(rel):
+                    chosen = rel
+                    break
+
+        if chosen is None:
+            sys.exit(
+                f"Could not find Flutter release for channel={channel!r}, "
+                f"version={requested!r}, arch={dart_arch!r}"
+            )
+
+        version = chosen["version"]
+        archive = chosen["archive"]
+        sha256 = chosen["sha256"]
+        tool_cache = os.environ.get("RUNNER_TOOL_CACHE") or os.path.expanduser("~/.flutter-sdks")
+        install_dir = os.path.join(tool_cache, "flutter", f"{version}-{dart_arch}")
+        flutter_root = os.path.join(install_dir, "flutter")
+        pub_cache = os.environ.get("PUB_CACHE") or os.path.expanduser("~/.pub-cache")
+
+        print(f"version={version}")
+        print(f"arch={dart_arch}")
+        print(f"url={base_url}/{archive}")
+        print(f"sha256={sha256}")
+        print(f"install-dir={install_dir}")
+        print(f"flutter-root={flutter_root}")
+        print(f"pub-cache={pub_cache}")
+        PY
+        rm -f "$MANIFEST"
+
+    - id: restore-sdk
+      name: Restore Flutter SDK cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      continue-on-error: true
+      with:
+        path: ${{ steps.resolve.outputs.flutter-root }}
+        key: flutter-sdk-linux-${{ steps.resolve.outputs.arch }}-${{ inputs.channel }}-${{ steps.resolve.outputs.version }}
+
+    - name: Download and verify Flutter SDK
+      if: steps.restore-sdk.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        FLUTTER_URL: ${{ steps.resolve.outputs.url }}
+        FLUTTER_SHA256: ${{ steps.resolve.outputs.sha256 }}
+        INSTALL_DIR: ${{ steps.resolve.outputs.install-dir }}
+      run: |
+        set -euo pipefail
+        ARCHIVE="${RUNNER_TEMP:-/tmp}/flutter_linux.tar.xz"
+        curl -fsSL --retry 3 --retry-delay 2 -o "$ARCHIVE" "$FLUTTER_URL"
+        echo "${FLUTTER_SHA256}  ${ARCHIVE}" | sha256sum -c -
+        rm -rf "$INSTALL_DIR"
+        mkdir -p "$INSTALL_DIR"
+        tar -xJf "$ARCHIVE" -C "$INSTALL_DIR"
+        rm -f "$ARCHIVE"
+
+    - name: Save Flutter SDK cache
+      if: steps.restore-sdk.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      continue-on-error: true
+      with:
+        path: ${{ steps.resolve.outputs.flutter-root }}
+        key: flutter-sdk-linux-${{ steps.resolve.outputs.arch }}-${{ inputs.channel }}-${{ steps.resolve.outputs.version }}
+
+    - name: Configure Flutter environment
+      shell: bash
+      env:
+        FLUTTER_ROOT_DIR: ${{ steps.resolve.outputs.flutter-root }}
+        PUB_CACHE_DIR: ${{ steps.resolve.outputs.pub-cache }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$PUB_CACHE_DIR"
+        if ! git config --global --get-all safe.directory 2>/dev/null | grep -Fxq "$FLUTTER_ROOT_DIR"; then
+          git config --global --add safe.directory "$FLUTTER_ROOT_DIR"
+        fi
+        {
+          echo "${FLUTTER_ROOT_DIR}/bin"
+          echo "${FLUTTER_ROOT_DIR}/bin/cache/dart-sdk/bin"
+          echo "${PUB_CACHE_DIR}/bin"
+        } >> "$GITHUB_PATH"
+        {
+          echo "FLUTTER_ROOT=${FLUTTER_ROOT_DIR}"
+          echo "PUB_CACHE=${PUB_CACHE_DIR}"
+        } >> "$GITHUB_ENV"
+        "${FLUTTER_ROOT_DIR}/bin/flutter" --version --suppress-analytics
+
+    - name: Cache pub dependencies
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      continue-on-error: true
+      with:
+        path: ${{ steps.resolve.outputs.pub-cache }}
+        key: flutter-pub-linux-${{ steps.resolve.outputs.arch }}-${{ inputs.channel }}-${{ steps.resolve.outputs.version }}-${{ hashFiles('pubspec.yaml', 'packages/**/pubspec.yaml', 'tests/pubspec.yaml') }}
+        restore-keys: |
+          flutter-pub-linux-${{ steps.resolve.outputs.arch }}-${{ inputs.channel }}-${{ steps.resolve.outputs.version }}-
