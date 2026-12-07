@@ -432,14 +432,14 @@ void main() {
 
       await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .handlePlatformMessage(
-        MethodChannelFirebaseMessaging.channel.name,
-        const StandardMethodCodec().encodeMethodCall(
-          const MethodCall('Messaging#onTokenRefresh', 'fcm-token'),
-        ),
-        (ByteData? data) {
-          reply = data;
-        },
-      );
+            MethodChannelFirebaseMessaging.channel.name,
+            const StandardMethodCodec().encodeMethodCall(
+              const MethodCall('Messaging#onTokenRefresh', 'fcm-token'),
+            ),
+            (ByteData? data) {
+              reply = data;
+            },
+          );
 
       expect(registered, isEmpty);
       expect(const StandardMethodCodec().decodeEnvelope(reply!), isNull);
