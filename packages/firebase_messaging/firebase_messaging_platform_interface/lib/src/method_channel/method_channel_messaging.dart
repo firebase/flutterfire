@@ -77,6 +77,7 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   late bool _autoInitEnabled;
 
   static bool _bgHandlerInitialized = false;
+  static Future<void>? _bgHandlerInitialization;
 
   /// Returns a stub instance to allow the platform interface to access
   /// the class instance statically.
@@ -295,19 +296,35 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
       return;
     }
 
-    if (!_bgHandlerInitialized) {
-      _bgHandlerInitialized = true;
-      final CallbackHandle bgHandle = PluginUtilities.getCallbackHandle(
-        _firebaseMessagingCallbackDispatcher,
-      )!;
-      final CallbackHandle userHandle = PluginUtilities.getCallbackHandle(
-        handler,
-      )!;
-      await channel.invokeMapMethod('Messaging#startBackgroundIsolate', {
-        'pluginCallbackHandle': bgHandle.toRawHandle(),
-        'userCallbackHandle': userHandle.toRawHandle(),
-      });
+    if (_bgHandlerInitialized) {
+      return;
     }
+
+    final initialization = _bgHandlerInitialization ??= _startBackgroundIsolate(
+      handler,
+    );
+    try {
+      await initialization;
+    } catch (_) {
+      if (identical(_bgHandlerInitialization, initialization)) {
+        _bgHandlerInitialization = null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _startBackgroundIsolate(BackgroundMessageHandler handler) async {
+    final CallbackHandle bgHandle = PluginUtilities.getCallbackHandle(
+      _firebaseMessagingCallbackDispatcher,
+    )!;
+    final CallbackHandle userHandle = PluginUtilities.getCallbackHandle(
+      handler,
+    )!;
+    await channel.invokeMapMethod('Messaging#startBackgroundIsolate', {
+      'pluginCallbackHandle': bgHandle.toRawHandle(),
+      'userCallbackHandle': userHandle.toRawHandle(),
+    });
+    _bgHandlerInitialized = true;
   }
 
   @override
