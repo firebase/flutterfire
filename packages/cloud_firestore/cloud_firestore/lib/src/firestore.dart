@@ -323,7 +323,7 @@ class FirebaseFirestore extends FirebasePlugin {
   }
 
   PersistentCacheIndexManager? persistentCacheIndexManager() {
-    if (defaultTargetPlatform == TargetPlatform.windows) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
       throw UnimplementedError(
         '`PersistentCacheIndexManager` is not available on Windows platform',
       );

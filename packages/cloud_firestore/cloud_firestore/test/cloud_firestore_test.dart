@@ -4,6 +4,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import './mock.dart';
@@ -66,6 +67,20 @@ void main() {
     test('returns the correct $FirebaseApp', () {
       expect(firestore!.app, equals(Firebase.app()));
       expect(firestoreSecondary!.app, equals(Firebase.app('foo')));
+    });
+
+    group('.persistentCacheIndexManager()', () {
+      tearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      test('throws UnimplementedError on non-web Windows', () {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        expect(
+          () => firestore!.persistentCacheIndexManager(),
+          throwsUnimplementedError,
+        );
+      });
     });
 
     group('.collection', () {
