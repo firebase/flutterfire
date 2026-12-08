@@ -111,7 +111,16 @@ def main() -> int:
     return 1
 
   filters = parse_filters(raw_filters)
-  files = changed_files(os.environ.get('BASE_REF', '').strip())
+  base_ref = os.environ.get('BASE_REF', '').strip()
+  files = changed_files(base_ref)
+  if files is None:
+    reason = f'origin/{base_ref}' if base_ref else 'unset BASE_REF'
+    print(
+        f'::warning::Could not resolve git diff against {reason}; '
+        'defaulting all path filters to true.'
+    )
+  else:
+    print(f'Evaluated {len(files)} changed file(s) against origin/{base_ref}.')
 
   output_path = os.environ.get('GITHUB_OUTPUT')
   lines: list[str] = []
