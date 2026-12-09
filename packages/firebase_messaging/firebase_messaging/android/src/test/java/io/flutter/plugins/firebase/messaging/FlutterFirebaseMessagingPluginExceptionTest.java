@@ -7,6 +7,8 @@ package io.flutter.plugins.firebase.messaging;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
+import com.google.android.gms.tasks.Tasks;
+import io.flutter.plugin.common.MethodChannel;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.util.Map;
@@ -127,5 +129,50 @@ public class FlutterFirebaseMessagingPluginExceptionTest {
     assertEquals(
         "first Caused by: java.io.IOException: second",
         FlutterFirebaseMessagingPlugin.formatExceptionMessage(first));
+  }
+
+  @Test
+  public void failedTaskSendsCauseChainOverChannel() {
+    String expected =
+        "java.io.IOException: FCM Registration failed! Caused by: java.io.IOException:"
+            + " SERVICE_NOT_AVAILABLE";
+    RecordingResult result = new RecordingResult();
+
+    FlutterFirebaseMessagingPlugin.sendTaskResult(
+        Tasks.forException(
+            new ExecutionException(
+                new IOException(
+                    "FCM Registration failed!",
+                    new ExecutionException(new IOException("SERVICE_NOT_AVAILABLE"))))),
+        result);
+
+    assertEquals("firebase_messaging", result.errorCode);
+    assertEquals(expected, result.errorMessage);
+    Map<?, ?> details = (Map<?, ?>) result.errorDetails;
+    assertEquals("unknown", details.get("code"));
+    assertEquals(expected, details.get("message"));
+  }
+
+  private static class RecordingResult implements MethodChannel.Result {
+    String errorCode;
+    String errorMessage;
+    Object errorDetails;
+
+    @Override
+    public void success(Object value) {
+      throw new AssertionError("Expected error, got success: " + value);
+    }
+
+    @Override
+    public void error(String code, String message, Object details) {
+      errorCode = code;
+      errorMessage = message;
+      errorDetails = details;
+    }
+
+    @Override
+    public void notImplemented() {
+      throw new AssertionError("Expected error, got notImplemented");
+    }
   }
 }

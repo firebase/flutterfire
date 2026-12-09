@@ -658,18 +658,18 @@ public class FlutterFirebaseMessagingPlugin
         return;
     }
 
-    methodCallTask.addOnCompleteListener(
-        task -> {
-          if (task.isSuccessful()) {
-            result.success(task.getResult());
-          } else {
-            Exception exception = task.getException();
-            result.error(
-                "firebase_messaging",
-                formatExceptionMessage(exception),
-                getExceptionDetails(exception));
-          }
-        });
+    methodCallTask.addOnCompleteListener(task -> sendTaskResult(task, result));
+  }
+
+  @VisibleForTesting
+  static void sendTaskResult(@NonNull Task<?> task, @NonNull Result result) {
+    if (task.isSuccessful()) {
+      result.success(task.getResult());
+    } else {
+      Exception exception = task.getException();
+      result.error(
+          "firebase_messaging", formatExceptionMessage(exception), getExceptionDetails(exception));
+    }
   }
 
   @VisibleForTesting
