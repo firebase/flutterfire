@@ -18,7 +18,7 @@ void main() {
 
   late FirebaseApp app;
   var attempts = 0;
-  final firstPlatformCall = Completer<void>();
+  late Completer<void> firstPlatformCall;
 
   setUpAll(() async {
     app = await Firebase.initializeApp();
