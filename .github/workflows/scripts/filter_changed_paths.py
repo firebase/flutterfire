@@ -94,7 +94,7 @@ def changed_files(base_ref: str) -> list[str] | None:
   if probe.returncode != 0:
     return None
   diff = subprocess.run(
-      ['git', 'diff', '--name-only', f'{target}...HEAD'],
+      ['git', 'diff', '--name-only', '--no-renames', f'{target}...HEAD'],
       capture_output=True,
       text=True,
       check=False,

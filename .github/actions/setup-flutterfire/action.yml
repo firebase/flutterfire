@@ -109,7 +109,7 @@ runs:
 
     - name: Install Flutter
       if: inputs.self-hosted != 'true'
-      uses: ./.github/actions/setup-flutter-action
+      uses: ./.github/actions/setup-flutterfire/setup-flutter-action
       with:
         channel: ${{ inputs.flutter-channel }}
         flutter-version: ${{ inputs.flutter-version }}
@@ -117,7 +117,7 @@ runs:
 
     - name: Install Flutter (self-hosted)
       if: inputs.self-hosted == 'true'
-      uses: ./.github/actions/setup-flutter-self-hosted
+      uses: ./.github/actions/setup-flutterfire/setup-flutter-self-hosted
       with:
         channel: ${{ inputs.flutter-channel }}
         flutter-version: ${{ inputs.flutter-version }}

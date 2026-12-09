@@ -8,6 +8,7 @@ on:
 
 jobs:
   validate:
+    if: vars.LINUX_RUNNER == '' || github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       pull-requests: read
     runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}

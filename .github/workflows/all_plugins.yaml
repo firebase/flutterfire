@@ -27,7 +27,7 @@ jobs:
   # build for a specific platform - the two Swift ones and the web example
   # build - are platform-scoped.
   changes:
-    if: vars.LINUX_RUNNER == '' || github.event_name != 'push'
+    if: vars.LINUX_RUNNER == '' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     uses: ./.github/workflows/reusable_repo_changes.yaml
     with:
       app-path: 'packages/*/*/example'
@@ -40,7 +40,7 @@ jobs:
   # checks follow with `if: always()`, so one failing check still reports the
   # others, exactly as separate jobs did.
   analyze:
-    if: vars.LINUX_RUNNER == '' || github.event_name != 'push'
+    if: vars.LINUX_RUNNER == '' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     # Covers the folded checks as well as analysis itself.
     timeout-minutes: 70
     runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
@@ -119,7 +119,7 @@ jobs:
           melos run check-license-header
 
   format:
-    if: vars.LINUX_RUNNER == '' || github.event_name != 'push'
+    if: vars.LINUX_RUNNER == '' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
@@ -168,7 +168,7 @@ jobs:
           find packages -type d -name build -prune -exec rm -rf {} +
 
   format_swift:
-    if: vars.LINUX_RUNNER == '' || github.event_name != 'push'
+    if: vars.LINUX_RUNNER == '' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     container: swift:6.4.2@sha256:119ff7d833ea622851b459513333bb4bda5ebb32b7acd05dd05077d5b0383129
     timeout-minutes: 15
@@ -180,19 +180,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Container runs as root against a host-owned checkout, so mark the
+          # workspace safe before running git commands.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           # flutter_plugin_tools invokes Apple swift-format via xcrun (macOS-only),
           # so run the Swift toolchain's bundled swift-format directly in a pinned
           # Linux Swift container (consistent across hosted and self-hosted runners).
-          mapfile -d '' swift_files < <(git ls-files -z -- 'packages/**/*.swift')
-          if (( ${#swift_files[@]} > 0 )); then
-            swift format format --in-place "${swift_files[@]}"
-            swift format lint --parallel --strict "${swift_files[@]}"
+          swift_files_list="$(mktemp)"
+          trap 'rm -f "$swift_files_list"' EXIT
+          git ls-files -z -- 'packages/**/*.swift' > "$swift_files_list"
+          mapfile -d '' swift_files < "$swift_files_list"
+          if (( ${#swift_files[@]} == 0 )); then
+            echo "::error::No Swift files found under packages/."
+            exit 1
           fi
+          echo "Formatting and linting ${#swift_files[@]} Swift files..."
+          swift format format --in-place "${swift_files[@]}"
+          swift format lint --parallel --strict "${swift_files[@]}"
           ./.github/workflows/scripts/validate-formatting.sh
 
   build_examples_dart:
     needs: changes
-    if: (vars.LINUX_RUNNER == '' || github.event_name != 'push') && needs.changes.outputs.web == 'true'
+    if: (vars.LINUX_RUNNER == '' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && needs.changes.outputs.web == 'true'
     timeout-minutes: 30
     runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     steps:
@@ -317,7 +326,7 @@ jobs:
           dart ./.github/workflows/scripts/swift-integration.dart --platform=macos $FLUTTER_DEPENDENCIES
 
   test:
-    if: vars.LINUX_RUNNER == '' || github.event_name != 'push'
+    if: vars.LINUX_RUNNER == '' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
@@ -348,7 +357,7 @@ jobs:
   # and it does not bootstrap Flutter. `melos run test:spm-sdk-pin` is the same
   # script.
   spm_sdk_pin:
-    if: vars.LINUX_RUNNER == '' || github.event_name != 'push'
+    if: vars.LINUX_RUNNER == '' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     container: swift:6.4.2@sha256:119ff7d833ea622851b459513333bb4bda5ebb32b7acd05dd05077d5b0383129
     timeout-minutes: 15
@@ -361,7 +370,7 @@ jobs:
   # Xcode Run Script. It only needs the xcodeproj gem, so it stays off the
   # Flutter bootstrap used by the test job above.
   crashlytics_upload_symbols:
-    if: vars.LINUX_RUNNER == '' || github.event_name != 'push'
+    if: vars.LINUX_RUNNER == '' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
