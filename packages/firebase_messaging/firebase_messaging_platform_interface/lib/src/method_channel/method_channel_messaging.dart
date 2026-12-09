@@ -314,12 +314,7 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   }
 
   Future<void> _startBackgroundIsolate(BackgroundMessageHandler handler) async {
-    final CallbackHandle bgHandle = PluginUtilities.getCallbackHandle(
-      _firebaseMessagingCallbackDispatcher,
-    )!;
-    final CallbackHandle userHandle = PluginUtilities.getCallbackHandle(
-      handler,
-    )!;
+    final bgHandle = PluginUtilities.getCallbackHandle(\n      _firebaseMessagingCallbackDispatcher,\n    );\n    final userHandle = PluginUtilities.getCallbackHandle(\n      handler,\n    );\n    if (bgHandle == null || userHandle == null) {\n      throw ArgumentError('Callback handle could not be retrieved.');\n    }
     await channel.invokeMapMethod('Messaging#startBackgroundIsolate', {
       'pluginCallbackHandle': bgHandle.toRawHandle(),
       'userCallbackHandle': userHandle.toRawHandle(),
