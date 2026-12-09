@@ -26,7 +26,7 @@ void main() {
 
   setUp(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    attempts = 0;
+    attempts = 0;\n    firstPlatformCall = Completer<void>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(MethodChannelFirebaseMessaging.channel, (
           call,
