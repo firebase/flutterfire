@@ -1870,6 +1870,14 @@ class QuerySnapshotStreamHandler
       const flutter::EncodableValue* arguments,
       std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& events)
       override {
+    if (!query_) {
+      return std::make_unique<
+          flutter::StreamHandlerError<flutter::EncodableValue>>(
+          "firebase_firestore",
+          "This snapshot listener was cancelled and cannot listen again.",
+          nullptr);
+    }
+
     MetadataChanges metadataChanges = includeMetadataChanges_
                                           ? MetadataChanges::kInclude
                                           : MetadataChanges::kExclude;
@@ -1976,6 +1984,14 @@ class DocumentSnapshotStreamHandler
       const flutter::EncodableValue* arguments,
       std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& events)
       override {
+    if (!reference_) {
+      return std::make_unique<
+          flutter::StreamHandlerError<flutter::EncodableValue>>(
+          "firebase_firestore",
+          "This snapshot listener was cancelled and cannot listen again.",
+          nullptr);
+    }
+
     MetadataChanges metadataChanges = includeMetadataChanges_
                                           ? MetadataChanges::kInclude
                                           : MetadataChanges::kExclude;
