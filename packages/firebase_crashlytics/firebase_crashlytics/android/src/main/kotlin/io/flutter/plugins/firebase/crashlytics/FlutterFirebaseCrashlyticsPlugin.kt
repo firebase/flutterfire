@@ -108,7 +108,6 @@ class FlutterFirebaseCrashlyticsPlugin :
     val mainHandler = Handler(Looper.getMainLooper())
     cachedThreadPool.execute {
       try {
-        val crashlytics = FirebaseCrashlytics.getInstance()
         val dartExceptionMessage = request.exception
         val reason = request.reason
         val information = request.information
@@ -121,8 +120,10 @@ class FlutterFirebaseCrashlyticsPlugin :
               ElfBuildIdReader.cachedBuildId(applicationContext)
             }
         if (effectiveBuildId.isNotEmpty()) {
-          FlutterFirebaseCrashlyticsInternal.setFlutterBuildId(effectiveBuildId)
+          flutterBuildIdReporter(effectiveBuildId)
         }
+
+        val crashlytics = FirebaseCrashlytics.getInstance()
         FlutterFirebaseCrashlyticsInternal.setLoadingUnits(loadingUnits)
 
         val exception =
@@ -300,6 +301,11 @@ class FlutterFirebaseCrashlyticsPlugin :
 
     /** Where the ELF build ID is read at startup. */
     @VisibleForTesting internal var buildIdExecutor: Executor = cachedThreadPool
+
+    /** Where `recordError` reports the build ID it picked for a Dart error. */
+    @VisibleForTesting
+    internal var flutterBuildIdReporter: (String) -> Unit =
+        FlutterFirebaseCrashlyticsInternal::setFlutterBuildId
 
     /**
      * Build ID override shared across all Flutter engines and Dart isolates in this process, set by
