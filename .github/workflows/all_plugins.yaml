@@ -31,6 +31,7 @@ jobs:
     uses: ./.github/workflows/reusable_repo_changes.yaml
     with:
       app-path: 'packages/*/*/example'
+      linux-runner: ${{ vars.LINUX_RUNNER }}
 
   # Home for every check that needs nothing but a bootstrapped workspace. The
   # pub dry run, the example `pub get` and the license-header check used to be
@@ -144,7 +145,7 @@ jobs:
               SUDO="sudo"
             fi
             $SUDO apt-get update -qq
-            $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-venv
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-venv
             python3 -m venv "$FORMAT_VENV"
           fi
           "$FORMAT_VENV/bin/pip" install --quiet "clang-format>=23,<24"
@@ -385,7 +386,7 @@ jobs:
               SUDO="sudo"
             fi
             $SUDO apt-get update -qq
-            $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ruby-full
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ruby-full
           fi
       - name: Run Crashlytics upload-symbols script test
         env:

@@ -37,7 +37,7 @@ runs:
             SUDO="sudo"
           fi
           $SUDO apt-get update -qq
-          $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+          $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
         fi
 
     - id: resolve
@@ -127,7 +127,7 @@ runs:
           "$(resolve_pkg libgtk-3-0)"
           "$(resolve_pkg libpango-1.0-0)"
         )
-        $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${pkgs[@]}"
+        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${pkgs[@]}"
 
     - name: Download Chrome for Testing and chromedriver
       if: steps.check.outputs.preinstalled != 'true' && steps.restore-chrome.outputs.cache-hit != 'true'

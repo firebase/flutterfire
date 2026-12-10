@@ -37,7 +37,7 @@ runs:
             SUDO="sudo"
           fi
           $SUDO apt-get update -qq
-          $SUDO DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+          $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
         fi
 
     - id: resolve

@@ -27,6 +27,15 @@ on:
           (`<app-path>/lib/**`) is shared across all of them.
         type: string
         required: true
+      linux-runner:
+        description: >-
+          Optional custom self-hosted Linux runner label. When empty (default),
+          runs on ubuntu-latest with the hosted paths-filter action. Callers
+          passing a self-hosted runner label are responsible for gating
+          untrusted events such as fork pull requests.
+        type: string
+        required: false
+        default: ''
     outputs:
       android:
         description: 'true when the diff can affect the Android build or tests.'
@@ -49,10 +58,9 @@ permissions:
 
 jobs:
   changes:
-    if: vars.LINUX_RUNNER == '' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: read
-    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.linux-runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     env:
       # `packages/*/*` is every plugin package - main, platform interface
@@ -117,14 +125,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: github.event_name == 'pull_request'
         with:
-          fetch-depth: ${{ vars.LINUX_RUNNER == '' && 1 || 0 }}
+          fetch-depth: ${{ inputs.linux-runner == '' && 1 || 0 }}
       - uses: ./.github/actions/paths-filter-action
-        if: github.event_name == 'pull_request' && vars.LINUX_RUNNER == ''
+        if: github.event_name == 'pull_request' && inputs.linux-runner == ''
         id: filter-hosted
         with:
           filters: ${{ env.PATH_FILTERS }}
       - name: Evaluate changed paths (self-hosted)
-        if: github.event_name == 'pull_request' && vars.LINUX_RUNNER != ''
+        if: github.event_name == 'pull_request' && inputs.linux-runner != ''
         id: filter-git
         env:
           BASE_REF: ${{ github.base_ref }}
