@@ -300,21 +300,40 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
       return;
     }
 
-    final initialization = _bgHandlerInitialization ??= _startBackgroundIsolate(
+    // Validate the callback handles before the shared future is stored, so a
+    // non-top-level handler throws `ArgumentError` synchronously instead of
+    // leaving a failed initialization behind for concurrent callers.
+    final CallbackHandle? bgHandle = PluginUtilities.getCallbackHandle(
+      _firebaseMessagingCallbackDispatcher,
+    );
+    final CallbackHandle? userHandle = PluginUtilities.getCallbackHandle(
       handler,
+    );
+    if (bgHandle == null || userHandle == null) {
+      throw ArgumentError(
+        'The background message handler must be a top-level or static function.',
+      );
+    }
+
+    final initialization = _bgHandlerInitialization ??= _startBackgroundIsolate(
+      bgHandle,
+      userHandle,
     );
     try {
       await initialization;
-    } catch (_) {
+    } finally {
+      // Keep both fields consistent: once registration settles, the stored
+      // future is no longer needed.
       if (identical(_bgHandlerInitialization, initialization)) {
         _bgHandlerInitialization = null;
       }
-      rethrow;
     }
   }
 
-  Future<void> _startBackgroundIsolate(BackgroundMessageHandler handler) async {
-    final bgHandle = PluginUtilities.getCallbackHandle(\n      _firebaseMessagingCallbackDispatcher,\n    );\n    final userHandle = PluginUtilities.getCallbackHandle(\n      handler,\n    );\n    if (bgHandle == null || userHandle == null) {\n      throw ArgumentError('Callback handle could not be retrieved.');\n    }
+  Future<void> _startBackgroundIsolate(
+    CallbackHandle bgHandle,
+    CallbackHandle userHandle,
+  ) async {
     await channel.invokeMapMethod('Messaging#startBackgroundIsolate', {
       'pluginCallbackHandle': bgHandle.toRawHandle(),
       'userCallbackHandle': userHandle.toRawHandle(),
