@@ -1212,7 +1212,7 @@ std::optional<EncodableMap> DecodeIdTokenClaims(std::string_view token) {
     if (c == '_') c = '/';
   }
   payload.append((4 - payload.size() % 4) % 4, '=');
-  if (payload.size() > MAXDWORD) return std::nullopt;
+  if (payload.size() > (std::numeric_limits<DWORD>::max)()) return std::nullopt;
   const auto length = static_cast<DWORD>(payload.size());
   DWORD decoded_length = 0;
   if (!CryptStringToBinaryA(payload.data(), length, CRYPT_STRING_BASE64,

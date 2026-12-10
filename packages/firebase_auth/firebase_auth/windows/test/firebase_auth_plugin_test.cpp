@@ -59,7 +59,7 @@ TEST(FirebaseAuthPlugin, ParsesIdTokenResult) {
   EXPECT_EQ(std::get<flutter::EncodableList>(
                 claims.at(flutter::EncodableValue("roles")))
                 .size(),
-            5);
+            5u);
 }
 
 TEST(FirebaseAuthPlugin, KeepsTokenWhenClaimsCannotBeDecoded) {

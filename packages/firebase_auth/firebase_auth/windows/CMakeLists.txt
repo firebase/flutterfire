@@ -65,7 +65,7 @@ target_compile_definitions(${PLUGIN_NAME} PRIVATE -DINTERNAL_EXPERIMENTAL=1)
 # dependencies here.
 set(MSVC_RUNTIME_MODE MD)
 set(firebase_libs firebase_core_plugin firebase_auth)
-target_link_libraries(${PLUGIN_NAME} PRIVATE "${firebase_libs}")
+target_link_libraries(${PLUGIN_NAME} PRIVATE "${firebase_libs}" crypt32)
 
 target_include_directories(${PLUGIN_NAME} INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/include")
@@ -101,14 +101,13 @@ set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 set(INSTALL_GTEST OFF CACHE BOOL "Disable installation of googletest" FORCE)
 FetchContent_MakeAvailable(googletest)
 
-# Link the static plugin library to exercise the same parser as the app.
 add_executable(${TEST_RUNNER}
   test/firebase_auth_plugin_test.cpp
 )
 apply_standard_settings(${TEST_RUNNER})
 target_include_directories(${TEST_RUNNER} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(${TEST_RUNNER} PRIVATE
-  ${PLUGIN_NAME} firebase_core_plugin flutter_wrapper_plugin gtest_main)
+  ${PLUGIN_NAME} firebase_core_plugin flutter_wrapper_plugin crypt32 gtest_main)
 # flutter_wrapper_plugin has link dependencies on the Flutter DLL.
 add_custom_command(TARGET ${TEST_RUNNER} POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
