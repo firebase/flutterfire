@@ -321,7 +321,7 @@ class _JsonQuery implements Query<Map<String, dynamic>> {
   }
 
   /// Common handler for all non-document based cursor queries.
-  Iterable<dynamic> _assertQueryCursorValues(Iterable<Object?> fields) {
+  List<dynamic> _assertQueryCursorValues(Iterable<Object?> fields) {
     List<List<Object?>> orders = List.from(parameters['orderBy']);
 
     assert(
@@ -330,7 +330,7 @@ class _JsonQuery implements Query<Map<String, dynamic>> {
       'The number of arguments must be less than or equal to the number of orderBy() clauses.',
     );
 
-    return fields;
+    return _CodecUtility.replaceValueWithDelegatesInArray(fields)!;
   }
 
   /// Asserts that the query [field] is either a String or a [FieldPath].
@@ -375,8 +375,10 @@ class _JsonQuery implements Query<Map<String, dynamic>> {
   /// Calling this method will replace any existing cursor "end" query modifiers.
   @override
   Query<Map<String, dynamic>> endAt(Iterable<Object?> values) {
-    _assertQueryCursorValues(values);
-    return _JsonQuery(firestore, _delegate.endAt(values.toList()));
+    return _JsonQuery(
+      firestore,
+      _delegate.endAt(_assertQueryCursorValues(values)),
+    );
   }
 
   /// Creates and returns a new [Query] that ends before the provided document
@@ -404,8 +406,10 @@ class _JsonQuery implements Query<Map<String, dynamic>> {
   /// Calling this method will replace any existing cursor "end" query modifiers.
   @override
   Query<Map<String, dynamic>> endBefore(Iterable<Object?> values) {
-    _assertQueryCursorValues(values);
-    return _JsonQuery(firestore, _delegate.endBefore(values.toList()));
+    return _JsonQuery(
+      firestore,
+      _delegate.endBefore(_assertQueryCursorValues(values)),
+    );
   }
 
   /// Fetch the documents for this query.
@@ -538,8 +542,10 @@ class _JsonQuery implements Query<Map<String, dynamic>> {
   /// Calling this method will replace any existing cursor "start" query modifiers.
   @override
   Query<Map<String, dynamic>> startAfter(Iterable<Object?> values) {
-    _assertQueryCursorValues(values);
-    return _JsonQuery(firestore, _delegate.startAfter(values.toList()));
+    return _JsonQuery(
+      firestore,
+      _delegate.startAfter(_assertQueryCursorValues(values)),
+    );
   }
 
   /// Creates and returns a new [Query] that starts at the provided document
@@ -568,8 +574,10 @@ class _JsonQuery implements Query<Map<String, dynamic>> {
   /// Calling this method will replace any existing cursor "start" query modifiers.
   @override
   Query<Map<String, dynamic>> startAt(Iterable<Object?> values) {
-    _assertQueryCursorValues(values);
-    return _JsonQuery(firestore, _delegate.startAt(values.toList()));
+    return _JsonQuery(
+      firestore,
+      _delegate.startAt(_assertQueryCursorValues(values)),
+    );
   }
 
   /// Creates and returns a new [Query] with additional filter on specified
