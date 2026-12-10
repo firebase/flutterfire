@@ -18,6 +18,10 @@ class DatabaseEventWeb extends DatabaseEventPlatform {
 
   @override
   DataSnapshotPlatform get snapshot {
-    return webSnapshotToPlatformSnapshot(_ref, _event.snapshot);
+    // Child events carry a child of the queried location, not the location.
+    final ref = type == DatabaseEventType.value
+        ? _ref
+        : _ref.child(_event.snapshot.key!);
+    return webSnapshotToPlatformSnapshot(ref, _event.snapshot);
   }
 }
