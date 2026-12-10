@@ -330,7 +330,7 @@ class _JsonQuery implements Query<Map<String, dynamic>> {
       'The number of arguments must be less than or equal to the number of orderBy() clauses.',
     );
 
-    return _CodecUtility.replaceValueWithDelegatesInArray(fields)!;
+    return fields.map(_CodecUtility.valueEncode).toList();
   }
 
   /// Asserts that the query [field] is either a String or a [FieldPath].
