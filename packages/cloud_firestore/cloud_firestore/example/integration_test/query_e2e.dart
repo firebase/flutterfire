@@ -1447,6 +1447,34 @@ void runQueryTests() {
         expect(snapshot.docs[0].id, equals('doc2'));
         expect(snapshot.docs[1].id, equals('doc3'));
       });
+
+      test('accepts DocumentReference cursor values', () async {
+        CollectionReference<Map<String, dynamic>> collection =
+            await initializeTest('start-end-document-reference');
+        final authors = firestore.collection('flutter-tests/refs/authors');
+        await Future.wait([
+          collection.doc('doc1').set({'author': authors.doc('a')}),
+          collection.doc('doc2').set({'author': authors.doc('b')}),
+          collection.doc('doc3').set({'author': authors.doc('c')}),
+          collection.doc('doc4').set({'author': authors.doc('d')}),
+        ]);
+        Query<Map<String, dynamic>> query = collection.orderBy('author');
+
+        QuerySnapshot<Map<String, dynamic>> snapshot = await query
+            .startAt([authors.doc('b')])
+            .endAt([authors.doc('c')])
+            .get();
+
+        expect(snapshot.docs.map((doc) => doc.id), equals(['doc2', 'doc3']));
+
+        // Paginate with the reference read back from the previous page.
+        snapshot = await query
+            .startAfter([snapshot.docs.first['author']])
+            .endBefore([authors.doc('d')])
+            .get();
+
+        expect(snapshot.docs.map((doc) => doc.id), equals(['doc3']));
+      });
     });
 
     /**
