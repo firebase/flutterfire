@@ -39,13 +39,14 @@ class FirebaseAuthPlugin : public flutter::Plugin,
   FirebaseAuthPlugin& operator=(const FirebaseAuthPlugin&) = delete;
 
   // Parser functions
-  static InternalIdTokenResult ParseIdTokenResult(const std::string& token);
   static std::string GetAuthErrorCode(AuthError authError);
   static FlutterError ParseError(const firebase::FutureBase& future);
 
   static InternalUserDetails ParseUserDetails(const firebase::auth::User user);
   static InternalAdditionalUserInfo ParseAdditionalUserInfo(
       const firebase::auth::AdditionalUserInfo user);
+  static InternalIdTokenResult ParseIdTokenResult(
+      const firebase::auth::IdTokenResult& id_token_result);
   static flutter::EncodableMap ConvertToEncodableMap(
       const std::map<firebase::Variant, firebase::Variant>& originalMap);
   static flutter::EncodableValue ConvertToEncodableValue(
