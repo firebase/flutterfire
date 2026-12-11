@@ -15,7 +15,9 @@ runs:
         if command -v google-chrome >/dev/null 2>&1 \
            && [ -n "${CHROMEWEBDRIVER:-}" ] \
            && [ -x "${CHROMEWEBDRIVER}/chromedriver" ]; then
+          CHROME_BIN="${CHROME_EXECUTABLE:-$(command -v google-chrome)}"
           echo "$CHROMEWEBDRIVER" >> "$GITHUB_PATH"
+          echo "CHROME_EXECUTABLE=${CHROME_BIN}" >> "$GITHUB_ENV"
           google-chrome --version
           "$CHROMEWEBDRIVER/chromedriver" --version
           echo "preinstalled=true" >> "$GITHUB_OUTPUT"
@@ -31,6 +33,9 @@ runs:
         missing=()
         command -v curl >/dev/null 2>&1 || missing+=(curl)
         command -v python3 >/dev/null 2>&1 || missing+=(python3)
+        if command -v dpkg >/dev/null 2>&1; then
+          dpkg -s ca-certificates >/dev/null 2>&1 || missing+=(ca-certificates)
+        fi
         if (( ${#missing[@]} > 0 )); then
           SUDO=""
           if [ "$(id -u)" -ne 0 ]; then

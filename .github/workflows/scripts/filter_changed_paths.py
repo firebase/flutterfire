@@ -94,14 +94,15 @@ def changed_files(base_ref: str) -> list[str] | None:
   if probe.returncode != 0:
     return None
   diff = subprocess.run(
-      ['git', 'diff', '--name-only', '--no-renames', f'{target}...HEAD'],
+      ['git', 'diff', '-z', '--name-only', '--no-renames', f'{target}...HEAD'],
       capture_output=True,
-      text=True,
+      encoding='utf-8',
+      errors='surrogateescape',
       check=False,
   )
   if diff.returncode != 0:
     return None
-  return [line.strip() for line in diff.stdout.splitlines() if line.strip()]
+  return [path for path in diff.stdout.split('\0') if path]
 
 
 def main() -> int:

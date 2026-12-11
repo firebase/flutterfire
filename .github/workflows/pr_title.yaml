@@ -8,10 +8,10 @@ on:
 
 jobs:
   validate:
-    if: vars.LINUX_RUNNER == '' || github.event.pull_request.head.repo.full_name == github.repository
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       pull-requests: read
-    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Validate conventional commit PR title
         env:
