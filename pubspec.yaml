@@ -391,84 +391,84 @@ melos:
     test:e2e:web:cloud_firestore:
       run: |
         cd packages/cloud_firestore/cloud_firestore/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for cloud_firestore on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:cloud_functions:
       run: |
         cd packages/cloud_functions/cloud_functions/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for cloud_functions on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:firebase_ai:
       run: |
         cd packages/firebase_ai/firebase_ai/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for firebase_ai on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:firebase_analytics:
       run: |
         cd packages/firebase_analytics/firebase_analytics/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for firebase_analytics on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:firebase_app_check:
       run: |
         cd packages/firebase_app_check/firebase_app_check/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for firebase_app_check on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:firebase_app_installations:
       run: |
         cd packages/firebase_app_installations/firebase_app_installations/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for firebase_app_installations on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:firebase_messaging:
       run: |
         cd packages/firebase_messaging/firebase_messaging/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for firebase_messaging on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:firebase_auth:
       run: |
         cd packages/firebase_auth/firebase_auth/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for firebase_auth on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:firebase_database:
       run: |
         cd packages/firebase_database/firebase_database/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for firebase_database on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:firebase_remote_config:
       run: |
         cd packages/firebase_remote_config/firebase_remote_config/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for firebase_remote_config on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:firebase_storage:
       run: |
         cd packages/firebase_storage/firebase_storage/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart -d chrome
       description: |
         Run all e2e tests for firebase_storage on web platform. Please ensure you have "chromedriver" installed and running.
 
     test:e2e:web:firebase_performance:
       run: |
         cd packages/firebase_performance/firebase_performance/example
-        flutter drive --target=./integration_test/e2e_test.dart --driver=./test_driver/integration_test.dart --release -d chrome
+        flutter drive --target=./integration_test/e2e_test.dart --driver=../../../../tests/test_driver/integration_test.dart --release -d chrome
       description: |
         Run all e2e tests for firebase_performance on web platform. Please ensure you have "chromedriver" installed and running.
 

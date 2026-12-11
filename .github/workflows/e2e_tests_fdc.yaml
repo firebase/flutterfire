@@ -12,6 +12,8 @@ on:
     paths:
       - 'packages/firebase_data_connect/**'
       - 'packages/firebase_core/**'
+      # The web e2e driver is shared by every e2e app.
+      - 'tests/test_driver/**'
       - '.github/workflows/e2e_tests_fdc.yaml'
       - '.github/actions/setup-flutterfire/**'
   push:
@@ -20,6 +22,8 @@ on:
     paths:
       - 'packages/firebase_data_connect/**'
       - 'packages/firebase_core/**'
+      # The web e2e driver is shared by every e2e app.
+      - 'tests/test_driver/**'
       - '.github/workflows/e2e_tests_fdc.yaml'
       - '.github/actions/setup-flutterfire/**'
   workflow_call:
@@ -273,7 +277,7 @@ jobs:
         # connect. Retry only those infrastructure startup failures.
         run: |
           FLUTTER_DRIVE_TARGET="./integration_test/e2e_test.dart" \
-          FLUTTER_DRIVE_DRIVER="./test_driver/integration_test.dart" \
+          FLUTTER_DRIVE_DRIVER="${GITHUB_WORKSPACE}/tests/test_driver/integration_test.dart" \
           FLUTTER_DRIVE_EXTRA_ARGS="--dart-define=CI=true" \
           "${GITHUB_WORKSPACE}/.github/workflows/scripts/flutter-drive-web-retry.sh"
         shell: bash
@@ -340,7 +344,7 @@ jobs:
         run: |
           mv ./web/wasm_index.html ./web/index.html
           FLUTTER_DRIVE_TARGET="./integration_test/e2e_test.dart" \
-          FLUTTER_DRIVE_DRIVER="./test_driver/integration_test.dart" \
+          FLUTTER_DRIVE_DRIVER="${GITHUB_WORKSPACE}/tests/test_driver/integration_test.dart" \
           FLUTTER_DRIVE_EXTRA_ARGS="--wasm --dart-define=CI=true" \
           FLUTTER_DRIVE_TIMEOUT_SECONDS="300" \
           FLUTTER_DRIVE_MAX_ATTEMPTS="2" \
