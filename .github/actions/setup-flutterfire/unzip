@@ -13,11 +13,6 @@ fi
 
 archive=$3
 dest=$5
-tar_exe="${UNZIP_STANDIN_TAR:-}"
-
-if [ -n "$tar_exe" ]; then
-  exec "$tar_exe" -xf "$archive" -C "$dest"
-fi
 
 if [ -z "${SYSTEMROOT:-}" ] || ! command -v cygpath >/dev/null 2>&1; then
   echo "unzip: Windows tar.exe is not available" >&2
