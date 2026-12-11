@@ -161,4 +161,13 @@ class MethodChannelFirebaseCrashlytics extends FirebaseCrashlyticsPlatform {
       convertPlatformException(e, s);
     }
   }
+
+  @override
+  Future<void> setBuildIdOverride(String? buildId) async {
+    try {
+      await pigeonChannel.setBuildIdOverride(buildId);
+    } catch (e, s) {
+      convertPlatformException(e, s);
+    }
+  }
 }
