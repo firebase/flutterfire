@@ -40,6 +40,56 @@ void main() {
         // Assertions
         expect((await multiFactor.getEnrolledFactors()).length, 0);
       });
+
+      test('should not return stale factors after the session ends without '
+          'signOut and the same user signs in again', () async {
+        final email = generateRandomEmail();
+        final user =
+            (await FirebaseAuth.instance.createUserWithEmailAndPassword(
+              email: email,
+              password: testPassword,
+            )).user!;
+
+        await emulatorSetPhoneMultiFactors(user.uid, ['+441444555777']);
+        await user.reload();
+        expect(
+          (await FirebaseAuth.instance.currentUser!.multiFactor
+                  .getEnrolledFactors())
+              .length,
+          1,
+        );
+
+        // The native SDK signs out by itself when the session is no longer
+        // valid, so FirebaseAuth.signOut() is never called.
+        await emulatorDisableUser(user.uid);
+        await expectLater(
+          user.reload(),
+          throwsA(
+            isA<FirebaseAuthException>().having(
+              (e) => e.code,
+              'code',
+              'user-disabled',
+            ),
+          ),
+        );
+        expect(FirebaseAuth.instance.currentUser, isNull);
+
+        // The factor is removed elsewhere, then the same user signs in again.
+        await emulatorEnableUser(user.uid);
+        await emulatorSetPhoneMultiFactors(user.uid, []);
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: email,
+          password: testPassword,
+        );
+
+        // Assertions
+        expect(
+          (await FirebaseAuth.instance.currentUser!.multiFactor
+                  .getEnrolledFactors())
+              .length,
+          0,
+        );
+      });
     });
 
     group('session', () {
