@@ -246,36 +246,6 @@ void main() {
       });
     });
 
-    group(
-      'getToken()',
-      () {
-        test('returns a token', () async {
-          final result = await messaging.getToken();
-          expect(result, isA<String>());
-        });
-      },
-      // Skipping on Web since we cannot click on authorize notification dialog
-      skip: skipTestsOnCI || kIsWeb,
-    ); // only run for manual testing
-
-    group('deleteToken()', () {
-      test(
-        'generate a new token after deleting',
-        () async {
-          final token1 = await messaging.getToken();
-          await Future.delayed(const Duration(seconds: 3));
-          await messaging.deleteToken();
-          await Future.delayed(const Duration(seconds: 3));
-          final token2 = await messaging.getToken();
-          expect(token1, isA<String>());
-          expect(token2, isA<String>());
-          expect(token1, isNot(token2));
-        },
-        // Skipping on Web since we cannot click on authorize notification dialog
-        skip: skipTestsOnCI || kIsWeb,
-      ); // only run for manual testing
-    });
-
     group('register()', () {
       test(
         'emits a FID through onRegistered',

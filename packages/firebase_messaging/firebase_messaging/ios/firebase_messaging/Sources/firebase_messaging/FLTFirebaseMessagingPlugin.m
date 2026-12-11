@@ -239,16 +239,12 @@ static const NSInteger kFLTFirebaseMessagingChannelBufferSize = 64;
     _initialNotificationResult = methodCallResult;
     [self initialNotificationCallback];
 
-  } else if ([@"Messaging#deleteToken" isEqualToString:call.method]) {
-    [self messagingDeleteToken:call.arguments withMethodCallResult:methodCallResult];
   } else if ([@"Messaging#getAPNSToken" isEqualToString:call.method]) {
     [self messagingGetAPNSToken:call.arguments withMethodCallResult:methodCallResult];
   } else if ([@"Messaging#setForegroundNotificationPresentationOptions"
                  isEqualToString:call.method]) {
     [self messagingSetForegroundNotificationPresentationOptions:call.arguments
                                            withMethodCallResult:methodCallResult];
-  } else if ([@"Messaging#getToken" isEqualToString:call.method]) {
-    [self messagingGetToken:call.arguments withMethodCallResult:methodCallResult];
   } else if ([@"Messaging#register" isEqualToString:call.method]) {
     [self messagingRegister:call.arguments withMethodCallResult:methodCallResult];
   } else if ([@"Messaging#unregister" isEqualToString:call.method]) {
@@ -306,30 +302,6 @@ static const NSInteger kFLTFirebaseMessagingChannelBufferSize = 64;
 }
 
 #pragma mark - Firebase Messaging Delegate
-
-- (void)messaging:(nonnull FIRMessaging *)messaging
-    didReceiveRegistrationToken:(nullable NSString *)fcmToken {
-  // Don't crash if the token is reset.
-  if (fcmToken == nil) {
-    return;
-  }
-
-  // Send to Dart.
-  [self invokeDartMethod:@"Messaging#onTokenRefresh" arguments:fcmToken result:nil];
-
-  // If the users AppDelegate implements messaging:didReceiveRegistrationToken: then call it as well
-  // so we don't break other libraries.
-  SEL messaging_didReceiveRegistrationTokenSelector =
-      NSSelectorFromString(@"messaging:didReceiveRegistrationToken:");
-  if ([[GULAppDelegateSwizzler sharedApplication].delegate
-          respondsToSelector:messaging_didReceiveRegistrationTokenSelector]) {
-    void (*usersDidReceiveRegistrationTokenIMP)(id, SEL, FIRMessaging *, NSString *) =
-        (typeof(usersDidReceiveRegistrationTokenIMP))&objc_msgSend;
-    usersDidReceiveRegistrationTokenIMP([GULAppDelegateSwizzler sharedApplication].delegate,
-                                        messaging_didReceiveRegistrationTokenSelector, messaging,
-                                        fcmToken);
-  }
-}
 
 - (void)messaging:(nonnull FIRMessaging *)messaging
     didReceiveRegistration:(nullable NSString *)installationId {
@@ -1084,25 +1056,6 @@ static const NSInteger kFLTFirebaseMessagingChannelBufferSize = 64;
   }];
 }
 
-- (void)messagingGetToken:(id)arguments withMethodCallResult:(FLTFirebaseMethodCallResult *)result {
-  FIRMessaging *messaging = [FIRMessaging messaging];
-
-  // Keep behavior consistent with android platform, newly retrieved tokens are streamed via
-  // onTokenRefresh
-  bool refreshToken = messaging.FCMToken == nil ? YES : NO;
-  [messaging tokenWithCompletion:^(NSString *_Nullable token, NSError *_Nullable error) {
-    if (error != nil) {
-      result.error(nil, nil, nil, error);
-    } else {
-      if (refreshToken) {
-        [self invokeDartMethod:@"Messaging#onTokenRefresh" arguments:token result:nil];
-      }
-
-      result.success(@{@"token" : token});
-    }
-  }];
-}
-
 - (void)messagingGetAPNSToken:(id)arguments
          withMethodCallResult:(FLTFirebaseMethodCallResult *)result {
   NSData *apnsToken = [FIRMessaging messaging].APNSToken;
@@ -1111,18 +1064,6 @@ static const NSInteger kFLTFirebaseMessagingChannelBufferSize = 64;
   } else {
     result.success(@{@"token" : [NSNull null]});
   }
-}
-
-- (void)messagingDeleteToken:(id)arguments
-        withMethodCallResult:(FLTFirebaseMethodCallResult *)result {
-  FIRMessaging *messaging = [FIRMessaging messaging];
-  [messaging deleteTokenWithCompletion:^(NSError *_Nullable error) {
-    if (error != nil) {
-      result.error(nil, nil, nil, error);
-    } else {
-      result.success(nil);
-    }
-  }];
 }
 
 - (void)messagingRegister:(id)arguments withMethodCallResult:(FLTFirebaseMethodCallResult *)result {

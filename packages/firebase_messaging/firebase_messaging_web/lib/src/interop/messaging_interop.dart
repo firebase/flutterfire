@@ -9,6 +9,7 @@
 library;
 
 import 'dart:js_interop';
+
 import 'package:web/web.dart' as web;
 
 import 'package:firebase_core_web/firebase_core_web_interop.dart';
@@ -16,17 +17,6 @@ import 'package:firebase_core_web/firebase_core_web_interop.dart';
 @JS()
 @staticInterop
 external MessagingJsImpl getMessaging([AppJsImpl? app]);
-
-@JS()
-@staticInterop
-external JSPromise<JSBoolean> deleteToken(MessagingJsImpl messaging);
-
-@JS()
-@staticInterop
-external JSPromise<JSString> getToken(
-  MessagingJsImpl messaging,
-  GetTokenOptions? getTokenOptions,
-);
 
 @JS()
 @staticInterop
@@ -64,15 +54,6 @@ extension type Observer._(JSObject _) implements JSObject {
   external factory Observer({JSAny next, JSAny error});
   external JSAny get next;
   external JSAny get error;
-}
-
-extension type GetTokenOptions._(JSObject _) implements JSObject {
-  external factory GetTokenOptions({
-    JSString? vapidKey,
-    web.ServiceWorkerRegistration? serviceWorkerRegistration,
-  });
-  external JSString get vapidKey;
-  external web.ServiceWorkerRegistration get serviceWorkerRegistration;
 }
 
 extension type RegisterOptions._(JSObject _) implements JSObject {

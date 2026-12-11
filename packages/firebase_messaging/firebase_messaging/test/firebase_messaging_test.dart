@@ -1,4 +1,4 @@
-// ignore_for_file: deprecated_member_use, require_trailing_commas
+// ignore_for_file: require_trailing_commas
 // Copyright 2020 The Chromium Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
@@ -72,18 +72,6 @@ void main() {
         expect(result!.senderId, senderId);
 
         verify(kMockMessagingPlatform.getInitialMessage());
-      });
-    });
-
-    group('deleteToken', () {
-      test('verify delegate method is called with correct args', () async {
-        when(
-          kMockMessagingPlatform.deleteToken(),
-        ).thenAnswer((_) => Future.value());
-
-        await messaging!.deleteToken();
-
-        verify(kMockMessagingPlatform.deleteToken());
       });
     });
 
@@ -190,68 +178,6 @@ void main() {
         expect(await changes.next, equals(fid));
 
         verify(kMockMessagingPlatform.onUnregistered);
-      });
-    });
-
-    group('getToken', () {
-      test('verify delegate method is called with correct args', () async {
-        const vapidKey = 'test-vapid-key';
-        when(
-          kMockMessagingPlatform.getToken(
-            vapidKey: anyNamed('vapidKey'),
-            serviceWorkerScriptPath: anyNamed('serviceWorkerScriptPath'),
-          ),
-        ).thenAnswer((_) => Future.value(''));
-
-        await messaging!.getToken(vapidKey: vapidKey);
-
-        verify(
-          kMockMessagingPlatform.getToken(
-            vapidKey: vapidKey,
-            serviceWorkerScriptPath: null,
-          ),
-        );
-      });
-
-      test(
-        'verify delegate method is called with service worker path',
-        () async {
-          const serviceWorkerScriptPath = 'custom-messaging-sw.js';
-          when(
-            kMockMessagingPlatform.getToken(
-              vapidKey: anyNamed('vapidKey'),
-              serviceWorkerScriptPath: anyNamed('serviceWorkerScriptPath'),
-            ),
-          ).thenAnswer((_) => Future.value(''));
-
-          await messaging!.getToken(
-            serviceWorkerScriptPath: serviceWorkerScriptPath,
-          );
-
-          verify(
-            kMockMessagingPlatform.getToken(
-              vapidKey: null,
-              serviceWorkerScriptPath: serviceWorkerScriptPath,
-            ),
-          );
-        },
-      );
-    });
-
-    group('onTokenRefresh', () {
-      test('verify delegate method is called', () async {
-        const token = 'test-token';
-
-        when(
-          kMockMessagingPlatform.onTokenRefresh,
-        ).thenAnswer((_) => Stream<String>.fromIterable(<String>[token]));
-
-        final StreamQueue<String> changes = StreamQueue<String>(
-          messaging!.onTokenRefresh,
-        );
-        expect(await changes.next, isA<String>());
-
-        verify(kMockMessagingPlatform.onTokenRefresh);
       });
     });
     group('requestPermission', () {

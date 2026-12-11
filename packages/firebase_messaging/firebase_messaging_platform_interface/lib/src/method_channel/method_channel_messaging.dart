@@ -98,11 +98,6 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
       MethodCall call,
     ) async {
       switch (call.method) {
-        case 'Messaging#onTokenRefresh':
-          MethodChannelFirebaseMessaging.tokenStreamController.add(
-            call.arguments as String,
-          );
-          break;
         case 'Messaging#onRegistered':
           MethodChannelFirebaseMessaging.registeredStreamController.add(
             call.arguments as String,
@@ -112,6 +107,8 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
           MethodChannelFirebaseMessaging.unregisteredStreamController.add(
             call.arguments as String,
           );
+          break;
+        case 'Messaging#onTokenRefresh':
           break;
         case 'Messaging#onMessage':
           Map<String, dynamic> messageMap = Map<String, dynamic>.from(
@@ -205,10 +202,6 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   static const MethodChannel channel = MethodChannel(
     'plugins.flutter.io/firebase_messaging',
   );
-
-  // ignore: close_sinks, never closed
-  static StreamController<String> tokenStreamController =
-      StreamController<String>.broadcast();
 
   // ignore: close_sinks, never closed
   static StreamController<String> registeredStreamController =
@@ -311,20 +304,6 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   }
 
   @override
-  @Deprecated('Use unregister() and onUnregistered instead.')
-  Future<void> deleteToken() async {
-    await _APNSTokenCheck();
-
-    try {
-      await channel.invokeMapMethod('Messaging#deleteToken', {
-        'appName': app.name,
-      });
-    } catch (e, stack) {
-      convertPlatformException(e, stack);
-    }
-  }
-
-  @override
   Future<String?> getAPNSToken() async {
     if (defaultTargetPlatform != TargetPlatform.iOS &&
         defaultTargetPlatform != TargetPlatform.macOS) {
@@ -363,26 +342,6 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
       await channel.invokeMapMethod('Messaging#unregister', {
         'appName': app.name,
       });
-    } catch (e, stack) {
-      convertPlatformException(e, stack);
-    }
-  }
-
-  @override
-  @Deprecated('Use register() and onRegistered instead.')
-  Future<String?> getToken({
-    String? vapidKey, // not used yet; web only property
-    String? serviceWorkerScriptPath, // web only property
-  }) async {
-    await _APNSTokenCheck();
-
-    try {
-      Map<String, String?>? data = await channel
-          .invokeMapMethod<String, String>('Messaging#getToken', {
-            'appName': app.name,
-          });
-
-      return data!['token'];
     } catch (e, stack) {
       convertPlatformException(e, stack);
     }
@@ -462,12 +421,6 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     } catch (e, stack) {
       convertPlatformException(e, stack);
     }
-  }
-
-  @override
-  @Deprecated('Use onRegistered instead.')
-  Stream<String> get onTokenRefresh {
-    return tokenStreamController.stream;
   }
 
   @override

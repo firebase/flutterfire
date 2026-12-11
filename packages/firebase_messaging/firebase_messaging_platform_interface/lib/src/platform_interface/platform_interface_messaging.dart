@@ -169,14 +169,6 @@ abstract class FirebaseMessagingPlatform extends PlatformInterface {
     );
   }
 
-  /// Removes access to an FCM token previously authorized with optional [senderId].
-  ///
-  /// Messages sent by the server to this token will fail.
-  @Deprecated('Use unregister() and onUnregistered instead.')
-  Future<void> deleteToken() {
-    throw UnimplementedError('deleteToken() is not implemented');
-  }
-
   /// On iOS & MacOS, it is possible to get the users APNs token. This may be required
   /// if you want to send messages to your iOS devices without using the FCM service.
   Future<String?> getAPNSToken() {
@@ -214,21 +206,6 @@ abstract class FirebaseMessagingPlatform extends PlatformInterface {
   /// removed from your backend.
   Stream<String> get onUnregistered {
     throw UnimplementedError('onUnregistered is not implemented');
-  }
-
-  /// Returns the default FCM token for this device and optionally [senderId].
-  @Deprecated('Use register() and onRegistered instead.')
-  Future<String?> getToken({
-    String? vapidKey,
-    String? serviceWorkerScriptPath,
-  }) {
-    throw UnimplementedError('getToken() is not implemented');
-  }
-
-  /// Fires when a new FCM token is generated.
-  @Deprecated('Use onRegistered instead.')
-  Stream<String> get onTokenRefresh {
-    throw UnimplementedError('onTokenRefresh is not implemented');
   }
 
   /// Returns the current [NotificationSettings].

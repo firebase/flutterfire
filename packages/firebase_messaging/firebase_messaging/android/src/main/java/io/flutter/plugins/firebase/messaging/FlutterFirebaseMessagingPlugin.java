@@ -74,8 +74,6 @@ public class FlutterFirebaseMessagingPlugin
       FlutterFirebaseRemoteMessageDispatcher.getInstance();
   private FlutterFirebaseRemoteMessageDispatcher.Listener remoteMessageListener;
   private boolean listeningToForegroundMessages = false;
-  private final LiveData<String> liveDataToken = FlutterFirebaseTokenLiveData.getInstance();
-  private Observer<String> tokenObserver;
   private final LiveData<String> liveDataRegistered =
       FlutterFirebaseRegisteredLiveData.getInstance();
   private Observer<String> registeredObserver;
@@ -110,12 +108,10 @@ public class FlutterFirebaseMessagingPlugin
               FlutterFirebaseMessagingUtils.remoteMessageToMap(remoteMessage);
           invokeDartMethod("Messaging#onMessage", content);
         };
-    tokenObserver = token -> invokeDartMethod("Messaging#onTokenRefresh", token);
     registeredObserver = fid -> invokeDartMethod("Messaging#onRegistered", fid);
     unregisteredObserver = fid -> invokeDartMethod("Messaging#onUnregistered", fid);
     // We remove these observers in the onDetachedFromEngine method. Using "observeForever()"
     // allows us to use without a LifecycleOwner.
-    liveDataToken.observeForever(tokenObserver);
     liveDataRegistered.observeForever(registeredObserver);
     liveDataUnregistered.observeForever(unregisteredObserver);
 
@@ -130,7 +126,6 @@ public class FlutterFirebaseMessagingPlugin
 
   @Override
   public void onDetachedFromEngine(@NonNull FlutterPluginBinding binding) {
-    liveDataToken.removeObserver(tokenObserver);
     remoteMessageDispatcher.removeListener(remoteMessageListener);
     listeningToForegroundMessages = false;
     liveDataRegistered.removeObserver(registeredObserver);
@@ -169,43 +164,6 @@ public class FlutterFirebaseMessagingPlugin
   @Override
   public void onDetachedFromActivity() {
     this.mainActivity = null;
-  }
-
-  private Task<Void> deleteToken() {
-    TaskCompletionSource<Void> taskCompletionSource = new TaskCompletionSource<>();
-
-    cachedThreadPool.execute(
-        () -> {
-          try {
-            Tasks.await(FirebaseMessaging.getInstance().deleteToken());
-            taskCompletionSource.setResult(null);
-          } catch (Exception e) {
-            taskCompletionSource.setException(e);
-          }
-        });
-
-    return taskCompletionSource.getTask();
-  }
-
-  private Task<Map<String, Object>> getToken() {
-    TaskCompletionSource<Map<String, Object>> taskCompletionSource = new TaskCompletionSource<>();
-
-    cachedThreadPool.execute(
-        () -> {
-          try {
-            String token = Tasks.await(FirebaseMessaging.getInstance().getToken());
-            taskCompletionSource.setResult(
-                new HashMap<String, Object>() {
-                  {
-                    put("token", token);
-                  }
-                });
-          } catch (Exception e) {
-            taskCompletionSource.setException(e);
-          }
-        });
-
-    return taskCompletionSource.getTask();
   }
 
   private Task<Void> register() {
@@ -608,12 +566,6 @@ public class FlutterFirebaseMessagingPlugin
         break;
       case "Messaging#getInitialMessage":
         methodCallTask = getInitialMessage();
-        break;
-      case "Messaging#deleteToken":
-        methodCallTask = deleteToken();
-        break;
-      case "Messaging#getToken":
-        methodCallTask = getToken();
         break;
       case "Messaging#register":
         methodCallTask = register();

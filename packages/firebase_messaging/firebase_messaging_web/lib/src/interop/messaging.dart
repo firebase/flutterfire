@@ -10,6 +10,7 @@ import 'dart:js_interop';
 
 import 'package:firebase_core_web/firebase_core_web_interop.dart';
 import 'package:web/web.dart' as web;
+
 import 'messaging_interop.dart' as messaging_interop;
 
 export 'messaging_interop.dart';
@@ -24,9 +25,6 @@ Messaging getMessagingInstance([App? app]) {
 }
 
 class Messaging extends JsObjectWrapper<messaging_interop.MessagingJsImpl> {
-  // Used to fix a race condition in the `getToken` method.
-  static bool firstGetTokenCall = true;
-
   static final _expando = Expando<Messaging>();
 
   static Messaging getInstance(messaging_interop.MessagingJsImpl jsObject) {
@@ -38,10 +36,6 @@ class Messaging extends JsObjectWrapper<messaging_interop.MessagingJsImpl> {
 
   Messaging._fromJsObject(messaging_interop.MessagingJsImpl jsObject)
     : super.fromJsObject(jsObject);
-
-  /// To forcibly stop a registration token from being used, delete it by calling this method.
-  /// Calling this method will stop the periodic data transmission to the FCM backend.
-  Future<void> deleteToken() => messaging_interop.deleteToken(jsObject).toDart;
 
   Future<messaging_interop.RegisterOptions?> _buildRegisterOptions({
     String? vapidKey,
@@ -74,50 +68,6 @@ class Messaging extends JsObjectWrapper<messaging_interop.MessagingJsImpl> {
   }
 
   Future<void> unregister() => messaging_interop.unregister(jsObject).toDart;
-
-  /// After calling [requestPermission] you can call this method to get an FCM registration token
-  /// that can be used to send push messages to this user.
-  Future<String> getToken({
-    String? vapidKey,
-    String? serviceWorkerScriptPath,
-  }) async {
-    try {
-      web.ServiceWorkerRegistration? serviceWorkerRegistration;
-      if (serviceWorkerScriptPath != null) {
-        serviceWorkerRegistration = await web.window.navigator.serviceWorker
-            .register(serviceWorkerScriptPath.toJS)
-            .toDart;
-      }
-      final token =
-          (await messaging_interop
-                  .getToken(
-                    jsObject,
-                    vapidKey == null && serviceWorkerRegistration == null
-                        ? null
-                        : messaging_interop.GetTokenOptions(
-                            vapidKey: vapidKey?.toJS,
-                            serviceWorkerRegistration:
-                                serviceWorkerRegistration,
-                          ),
-                  )
-                  .toDart)
-              .toDart;
-      return token;
-    } catch (err) {
-      // A race condition can happen in which the service worker get registered
-      // only when getToken is called. In this case, the first call to getToken
-      // might fail.
-      if (err.toString().toLowerCase().contains('no active service worker') &&
-          firstGetTokenCall) {
-        firstGetTokenCall = false;
-        return getToken(
-          vapidKey: vapidKey,
-          serviceWorkerScriptPath: serviceWorkerScriptPath,
-        );
-      }
-      rethrow;
-    }
-  }
 
   // ignore: close_sinks
   StreamController<MessagePayload>? _onMessageController;
