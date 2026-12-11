@@ -15,10 +15,9 @@ class MethodChannelDataSnapshot extends DataSnapshotPlatform {
   @override
   DataSnapshotPlatform child(String childPath) {
     Object? childValue = value;
-    final chunks = childPath.split('/').toList();
-
-    while (childValue != null && chunks.isNotEmpty) {
-      final c = chunks.removeAt(0);
+    // Like the native SDKs, ignore empty segments ('a/', '/a', 'a//b').
+    for (final c in childPath.split('/').where((c) => c.isNotEmpty)) {
+      if (childValue == null) break;
       if (childValue is List) {
         final index = int.tryParse(c);
         if (index == null || index < 0 || index > childValue.length - 1) {
@@ -36,9 +35,8 @@ class MethodChannelDataSnapshot extends DataSnapshotPlatform {
         continue;
       }
 
-      if (childValue is Map) {
-        childValue = childValue[c];
-      }
+      // A leaf value has no children, so the rest of the path does not exist.
+      childValue = childValue is Map ? childValue[c] : null;
     }
 
     if (childValue == null) {

@@ -158,6 +158,17 @@ void setupDataSnapshotTests() {
       expect(s.child('foo/bar').value, 'baz');
     });
 
+    test('child below a leaf value does not exist', () async {
+      final ref = getRef('child-of-leaf');
+      await ref.set({'name': 'Alice', 'age': 30});
+      final s = await ref.get();
+
+      expect(s.child('name/first').exists, isFalse);
+      expect(s.child('name/first').value, isNull);
+      expect(s.child('age').child('years').exists, isFalse);
+      expect(s.child('age').child('years').value, isNull);
+    });
+
     test('children returns the children in order', () async {
       final ref = getRef('children');
       await ref.set({'a': 3, 'b': 2, 'c': 1});
