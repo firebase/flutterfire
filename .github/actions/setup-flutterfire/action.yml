@@ -5,6 +5,12 @@ description: >-
   first (a local action can only be resolved after the repository is checked out).
 
 inputs:
+  self-hosted:
+    description: >-
+      Set to 'true' when running on a custom self-hosted Linux runner to use the
+      direct Flutter release installer and Zulu JDK distribution.
+    required: false
+    default: 'false'
   node:
     description: "Set to 'false' to skip the Node.js setup step."
     required: false
@@ -24,17 +30,21 @@ inputs:
     required: false
     default: 'true'
   java-version:
-    description: 'Java (temurin) version to install.'
+    description: 'Java version to install (temurin by default, zulu on self-hosted).'
     required: false
     default: '21'
   flutter-channel:
-    description: 'Flutter channel passed to subosito/flutter-action.'
+    description: 'Flutter channel to install.'
     required: false
     default: 'stable'
   flutter-version:
     description: "Pinned Flutter version. Empty means unpinned (latest on the channel)."
     required: false
     default: ''
+  flutter-retry:
+    description: "Set to 'true' to retry Flutter setup once on failure (hosted action)."
+    required: false
+    default: 'false'
   melos:
     description: "Set to 'false' to skip installing Melos."
     required: false
@@ -45,9 +55,8 @@ inputs:
     default: '5.3.0'
   melos-run-bootstrap:
     description: >-
-      Forwarded to melos-action's `run-bootstrap`. 'true' bootstraps the whole
-      workspace as part of the Melos install; leave 'false' and use
-      `bootstrap-scope` for scoped bootstraps.
+      When 'true', bootstraps the whole workspace as part of the Melos install;
+      leave 'false' and use `bootstrap-scope` for scoped bootstraps.
     required: false
     default: 'false'
   bootstrap-scope:
@@ -60,7 +69,7 @@ inputs:
     description: >-
       When set, installs firebase-tools globally at this version and exports
       FIREBASE_TOOLS_VERSION to $GITHUB_ENV (used as part of the Firebase
-      emulator cache key). Not usable on Windows runners (`sudo npm`).
+      emulator cache key). Not usable on Windows runners.
     required: false
     default: ''
 
@@ -79,7 +88,7 @@ runs:
       if: inputs.java == 'true'
       uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
       with:
-        distribution: 'temurin'
+        distribution: ${{ inputs.self-hosted == 'true' && 'zulu' || 'temurin' }}
         java-version: ${{ inputs.java-version }}
 
     - name: Install Tools
@@ -89,24 +98,49 @@ runs:
       env:
         FIREBASE_TOOLS_REQUESTED_VERSION: ${{ inputs.firebase-tools-version }}
       run: |
-        sudo npm i -g "firebase-tools@${FIREBASE_TOOLS_REQUESTED_VERSION}"
-        echo "FIREBASE_TOOLS_VERSION=$(firebase --version)" >> $GITHUB_ENV
+        set -euo pipefail
+        NPM_PREFIX="$(npm config get prefix)"
+        if [ -w "$NPM_PREFIX" ] || [ "$(id -u)" -eq 0 ]; then
+          npm i -g "firebase-tools@${FIREBASE_TOOLS_REQUESTED_VERSION}"
+        else
+          sudo env "PATH=$PATH" npm i -g "firebase-tools@${FIREBASE_TOOLS_REQUESTED_VERSION}"
+        fi
+        echo "FIREBASE_TOOLS_VERSION=$(firebase --version)" >> "$GITHUB_ENV"
 
     - name: Install Flutter
-      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      if: inputs.self-hosted != 'true'
+      uses: ./.github/actions/setup-flutterfire/setup-flutter-action
       with:
         channel: ${{ inputs.flutter-channel }}
         flutter-version: ${{ inputs.flutter-version }}
-        cache: true
-        cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
-        pub-cache-key: "flutter-pub-:os:-:channel:-:version:-:arch:-:hash:"
+        retry: ${{ inputs.flutter-retry }}
+
+    - name: Install Flutter (self-hosted)
+      if: inputs.self-hosted == 'true'
+      uses: ./.github/actions/setup-flutterfire/setup-flutter-self-hosted
+      with:
+        channel: ${{ inputs.flutter-channel }}
+        flutter-version: ${{ inputs.flutter-version }}
 
     - name: Install Melos
       if: inputs.melos == 'true'
-      uses: bluefireteam/melos-action@2982f8e4fc92440a219490009d6d05195cb1a6a5
-      with:
-        run-bootstrap: ${{ inputs.melos-run-bootstrap }}
-        melos-version: ${{ inputs.melos-version }}
+      shell: bash
+      env:
+        MELOS_VERSION: ${{ inputs.melos-version }}
+        MELOS_RUN_BOOTSTRAP: ${{ inputs.melos-run-bootstrap }}
+      run: |
+        set -euo pipefail
+        dart pub global activate melos "$MELOS_VERSION"
+        if [[ "${RUNNER_OS:-}" == "Windows" ]]; then
+          PUB_BIN="${PUB_CACHE:-${LOCALAPPDATA}/Pub/Cache}/bin"
+        else
+          PUB_BIN="${PUB_CACHE:-${HOME}/.pub-cache}/bin"
+        fi
+        echo "$PUB_BIN" >> "$GITHUB_PATH"
+        export PATH="${PUB_BIN}:${PATH}"
+        if [[ "$MELOS_RUN_BOOTSTRAP" == "true" ]]; then
+          dart pub global run melos bootstrap
+        fi
 
     - name: Bootstrap packages
       if: inputs.melos == 'true' && inputs.bootstrap-scope != ''

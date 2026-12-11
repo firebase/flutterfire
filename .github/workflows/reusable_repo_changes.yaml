@@ -27,6 +27,15 @@ on:
           (`<app-path>/lib/**`) is shared across all of them.
         type: string
         required: true
+      linux-runner:
+        description: >-
+          Optional custom self-hosted Linux runner label. When empty (default),
+          runs on ubuntu-latest with the hosted paths-filter action. Callers
+          passing a self-hosted runner label are responsible for gating
+          untrusted events such as fork pull requests.
+        type: string
+        required: false
+        default: ''
     outputs:
       android:
         description: 'true when the diff can affect the Android build or tests.'
@@ -51,70 +60,80 @@ jobs:
   changes:
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.linux-runner || 'ubuntu-latest' }}
     timeout-minutes: 5
+    env:
+      # `packages/*/*` is every plugin package - main, platform interface
+      # and web implementation alike. `packages/_flutterfire_internals` is
+      # the one package that sits a level higher, so it needs its own entry.
+      #
+      # Any change under `.github/workflows` runs everything. The filters
+      # here decide what CI skips, so a change to how CI works must not be
+      # able to skip its own validation.
+      #
+      # Dart is shared: a change to `<plugin>_web/lib` runs the native jobs
+      # too, even though only web consumes it. Erring towards running an
+      # extra job beats needing a glob that can express "every package
+      # except the web ones".
+      #
+      # `macos` also matches `packages/*/*/ios/**`: each plugin's `macos/`
+      # sources are symlinks into `ios/`, and git reports an edit at the
+      # link target, so a Swift change shared by both platforms only shows
+      # up there.
+      PATH_FILTERS: |
+        shared: &shared
+          - 'packages/*/*/lib/**'
+          - 'packages/*/*/pubspec.yaml'
+          - 'packages/_flutterfire_internals/**'
+          - '${{ inputs.app-path }}/lib/**'
+          - '${{ inputs.app-path }}/pubspec.yaml'
+          - '${{ inputs.app-path }}/integration_test/**'
+          - '${{ inputs.app-path }}/test_driver/**'
+          - '.github/workflows/**'
+          - '.github/actions/**'
+          - 'scripts/**'
+          - 'pubspec.yaml'
+        android:
+          - *shared
+          - 'packages/*/*/android/**'
+          - '${{ inputs.app-path }}/android/**'
+        ios:
+          - *shared
+          - 'packages/*/*/ios/**'
+          - 'packages/*/*/darwin/**'
+          - '${{ inputs.app-path }}/ios/**'
+        macos:
+          - *shared
+          - 'packages/*/*/macos/**'
+          - 'packages/*/*/ios/**'
+          - 'packages/*/*/darwin/**'
+          - '${{ inputs.app-path }}/macos/**'
+        web:
+          - *shared
+          - '${{ inputs.app-path }}/web/**'
+        windows:
+          - *shared
+          - 'packages/*/*/windows/**'
+          - '${{ inputs.app-path }}/windows/**'
     outputs:
-      android: ${{ steps.filter.outputs.android || 'true' }}
-      ios: ${{ steps.filter.outputs.ios || 'true' }}
-      macos: ${{ steps.filter.outputs.macos || 'true' }}
-      web: ${{ steps.filter.outputs.web || 'true' }}
-      windows: ${{ steps.filter.outputs.windows || 'true' }}
+      android: ${{ steps.filter-hosted.outputs.android || steps.filter-git.outputs.android || 'true' }}
+      ios: ${{ steps.filter-hosted.outputs.ios || steps.filter-git.outputs.ios || 'true' }}
+      macos: ${{ steps.filter-hosted.outputs.macos || steps.filter-git.outputs.macos || 'true' }}
+      web: ${{ steps.filter-hosted.outputs.web || steps.filter-git.outputs.web || 'true' }}
+      windows: ${{ steps.filter-hosted.outputs.windows || steps.filter-git.outputs.windows || 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: github.event_name == 'pull_request'
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
-        if: github.event_name == 'pull_request'
-        id: filter
         with:
-          # `packages/*/*` is every plugin package - main, platform interface
-          # and web implementation alike. `packages/_flutterfire_internals` is
-          # the one package that sits a level higher, so it needs its own entry.
-          #
-          # Any change under `.github/workflows` runs everything. The filters
-          # here decide what CI skips, so a change to how CI works must not be
-          # able to skip its own validation.
-          #
-          # Dart is shared: a change to `<plugin>_web/lib` runs the native jobs
-          # too, even though only web consumes it. Erring towards running an
-          # extra job beats needing a glob that can express "every package
-          # except the web ones".
-          #
-          # `macos` also matches `packages/*/*/ios/**`: each plugin's `macos/`
-          # sources are symlinks into `ios/`, and git reports an edit at the
-          # link target, so a Swift change shared by both platforms only shows
-          # up there.
-          filters: |
-            shared: &shared
-              - 'packages/*/*/lib/**'
-              - 'packages/*/*/pubspec.yaml'
-              - 'packages/_flutterfire_internals/**'
-              - '${{ inputs.app-path }}/lib/**'
-              - '${{ inputs.app-path }}/pubspec.yaml'
-              - '${{ inputs.app-path }}/integration_test/**'
-              - '${{ inputs.app-path }}/test_driver/**'
-              - '.github/workflows/**'
-              - '.github/actions/**'
-              - 'scripts/**'
-              - 'pubspec.yaml'
-            android:
-              - *shared
-              - 'packages/*/*/android/**'
-              - '${{ inputs.app-path }}/android/**'
-            ios:
-              - *shared
-              - 'packages/*/*/ios/**'
-              - 'packages/*/*/darwin/**'
-              - '${{ inputs.app-path }}/ios/**'
-            macos:
-              - *shared
-              - 'packages/*/*/macos/**'
-              - 'packages/*/*/ios/**'
-              - 'packages/*/*/darwin/**'
-              - '${{ inputs.app-path }}/macos/**'
-            web:
-              - *shared
-              - '${{ inputs.app-path }}/web/**'
-            windows:
-              - *shared
-              - 'packages/*/*/windows/**'
-              - '${{ inputs.app-path }}/windows/**'
+          fetch-depth: ${{ inputs.linux-runner == '' && 1 || 0 }}
+      - uses: ./.github/actions/paths-filter-action
+        if: github.event_name == 'pull_request' && inputs.linux-runner == ''
+        id: filter-hosted
+        with:
+          filters: ${{ env.PATH_FILTERS }}
+      - name: Evaluate changed paths (self-hosted)
+        if: github.event_name == 'pull_request' && inputs.linux-runner != ''
+        id: filter-git
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 .github/workflows/scripts/filter_changed_paths.py

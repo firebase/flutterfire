@@ -27,9 +27,11 @@ jobs:
   # build for a specific platform - the two Swift ones and the web example
   # build - are platform-scoped.
   changes:
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     uses: ./.github/workflows/reusable_repo_changes.yaml
     with:
       app-path: 'packages/*/*/example'
+      linux-runner: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || '' }}
 
   # Home for every check that needs nothing but a bootstrapped workspace. The
   # pub dry run, the example `pub get` and the license-header check used to be
@@ -39,9 +41,12 @@ jobs:
   # checks follow with `if: always()`, so one failing check still reports the
   # others, exactly as separate jobs did.
   analyze:
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     # Covers the folded checks as well as analysis itself.
     timeout-minutes: 70
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    env:
+      USE_SELF_HOSTED: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -51,9 +56,10 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-flutterfire
         with:
+          self-hosted: ${{ env.USE_SELF_HOSTED }}
           node: 'false'
           java: 'false'
-          # This job needs the whole workspace bootstrapped, which melos-action does itself.
+          # This job needs the whole workspace bootstrapped.
           melos-run-bootstrap: 'true'
       - name: 'Validate Generated SPM Versions'
         run: |
@@ -112,64 +118,52 @@ jobs:
         if: always()
         run: |
           go install github.com/google/addlicense@latest
+          export PATH="$(go env GOPATH)/bin:${PATH}"
           melos run check-license-header
 
   format:
-    runs-on: ubuntu-latest
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
+    env:
+      USE_SELF_HOSTED: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-      - id: setup-flutter-format
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
-        continue-on-error: true
+      - uses: ./.github/actions/setup-flutterfire
         with:
-          channel: 'stable'
-          cache: true
-          cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
-          pub-cache-key: "flutter-pub-:os:-:channel:-:version:-:arch:-:hash:"
-      - name: Retry Flutter setup
-        if: steps.setup-flutter-format.outcome == 'failure'
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
-        with:
-          channel: 'stable'
-          cache: true
-          cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
-          pub-cache-key: "flutter-pub-:os:-:channel:-:version:-:arch:-:hash:"
-      - uses: bluefireteam/melos-action@b79b63bcd183f823740a7976cbdb4b0fc95a0eb8
-        with:
-          melos-version: '5.3.0'
+          self-hosted: ${{ env.USE_SELF_HOSTED }}
+          node: 'false'
+          java: ${{ env.USE_SELF_HOSTED }}
+          flutter-retry: 'true'
+          melos-run-bootstrap: 'true'
       - name: 'Install Tools'
         run: |
           set -euo pipefail
           FORMAT_VENV="$RUNNER_TEMP/format-venv"
           flutter pub global activate flutter_plugin_tools
           if ! python3 -m venv "$FORMAT_VENV"; then
-            sudo apt-get update -qq
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-venv
+            SUDO=""
+            if [ "$(id -u)" -ne 0 ]; then
+              SUDO="sudo"
+            fi
+            $SUDO apt-get update -qq
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-venv
+            rm -rf "$FORMAT_VENV"
             python3 -m venv "$FORMAT_VENV"
           fi
           "$FORMAT_VENV/bin/pip" install --quiet "clang-format>=23,<24"
           echo "$FORMAT_VENV/bin" >> "$GITHUB_PATH"
       - name: 'Formatter version'
-        run: |
-          clang-format --version
-          swift format --version
-      - name: 'Dart, Java, Kotlin, C/C++, Objective-C and Swift'
+        run: clang-format --version
+      - name: 'Dart, Java, Kotlin, C/C++ and Objective-C'
         run: |
           set -euo pipefail
           # See prime_format_package_config.dart. Without this, Flutter 3.50
           # makes the formatter pub-get every package and the job times out.
           dart .github/workflows/scripts/prime_format_package_config.dart
           flutter pub global run flutter_plugin_tools format --base-branch=origin/main
-          # flutter_plugin_tools invokes Apple swift-format via xcrun (macOS-only),
-          # so run the Swift toolchain's bundled swift-format directly on Linux.
-          mapfile -d '' swift_files < <(git ls-files -z -- 'packages/**/*.swift')
-          if (( ${#swift_files[@]} > 0 )); then
-            swift format format --in-place "${swift_files[@]}"
-            swift format lint --parallel --strict "${swift_files[@]}"
-          fi
           ./.github/workflows/scripts/validate-formatting.sh
 
       # Clean generated build artificats(from format step) to prevent post run jobs from timing out
@@ -179,18 +173,53 @@ jobs:
           rm -rf build
           find packages -type d -name build -prune -exec rm -rf {} +
 
+  format_swift:
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    container: swift:6.4.2@sha256:119ff7d833ea622851b459513333bb4bda5ebb32b7acd05dd05077d5b0383129
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: 'Formatter version'
+        run: swift format --version
+      - name: 'Swift'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Container runs as root against a host-owned checkout, so mark the
+          # workspace safe before running git commands.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # flutter_plugin_tools invokes Apple swift-format via xcrun (macOS-only),
+          # so run the Swift toolchain's bundled swift-format directly in a pinned
+          # Linux Swift container (consistent across hosted and self-hosted runners).
+          swift_files_list="$(mktemp)"
+          trap 'rm -f "$swift_files_list"' EXIT
+          git ls-files -z -- 'packages/**/*.swift' > "$swift_files_list"
+          mapfile -d '' swift_files < "$swift_files_list"
+          if (( ${#swift_files[@]} == 0 )); then
+            echo "::error::No Swift files found under packages/."
+            exit 1
+          fi
+          echo "Formatting and linting ${#swift_files[@]} Swift files..."
+          swift format format --in-place "${swift_files[@]}"
+          swift format lint --parallel --strict "${swift_files[@]}"
+          ./.github/workflows/scripts/validate-formatting.sh
+
   build_examples_dart:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: (vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))) && needs.changes.outputs.web == 'true'
     timeout-minutes: 30
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    env:
+      USE_SELF_HOSTED: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup-flutterfire
         with:
+          self-hosted: ${{ env.USE_SELF_HOSTED }}
           node: 'false'
           java: 'false'
-          # This job needs the whole workspace bootstrapped, which melos-action does itself.
+          # This job needs the whole workspace bootstrapped.
           melos-run-bootstrap: 'true'
       - name: 'Build Examples'
         run: |
@@ -204,7 +233,7 @@ jobs:
   # which is how it is run locally.
   swift-integration-ios:
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
     # Two iOS builds: the default one and the reCAPTCHA opt-out one.
     timeout-minutes: 50
@@ -217,7 +246,7 @@ jobs:
         with:
           node: 'false'
           java: 'false'
-          # This job needs the whole workspace bootstrapped, which melos-action does itself.
+          # This job needs the whole workspace bootstrapped.
           melos-run-bootstrap: 'true'
       - name: Setup firebase_core example app to test Swift integration
         # Run after melos bootstrap so workspace pubspec_overrides resolve unpublished package versions.
@@ -275,7 +304,7 @@ jobs:
 
   swift-integration-macos:
     needs: changes
-    if: needs.changes.outputs.macos == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.macos == 'true'
     runs-on: xcode-27
     timeout-minutes: 35
     env:
@@ -287,7 +316,7 @@ jobs:
         with:
           node: 'false'
           java: 'false'
-          # This job needs the whole workspace bootstrapped, which melos-action does itself.
+          # This job needs the whole workspace bootstrapped.
           melos-run-bootstrap: 'true'
       - name: Setup firebase_core example app to test Swift integration
         # Run after melos bootstrap so workspace pubspec_overrides resolve unpublished package versions.
@@ -305,16 +334,22 @@ jobs:
           dart ./.github/workflows/scripts/swift-integration.dart --platform=macos $FLUTTER_DEPENDENCIES
 
   test:
-    runs-on: ubuntu-latest
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
+    env:
+      USE_SELF_HOSTED: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup-flutterfire
         with:
+          self-hosted: ${{ env.USE_SELF_HOSTED }}
           node: 'false'
           java: 'false'
-          # This job needs the whole workspace bootstrapped, which melos-action does itself.
+          # This job needs the whole workspace bootstrapped.
           melos-run-bootstrap: 'true'
+      - uses: ./.github/actions/setup-chrome
+        if: env.USE_SELF_HOSTED == 'true'
       - name: 'Flutter Test'
         run: melos run test --no-select
       - name: 'Flutter Test - Web'
@@ -332,7 +367,8 @@ jobs:
   # and it does not bootstrap Flutter. `melos run test:spm-sdk-pin` is the same
   # script.
   spm_sdk_pin:
-    runs-on: ubuntu-latest
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
     container: swift:6.4.2@sha256:119ff7d833ea622851b459513333bb4bda5ebb32b7acd05dd05077d5b0383129
     timeout-minutes: 15
     steps:
@@ -344,10 +380,25 @@ jobs:
   # Xcode Run Script. It only needs the xcodeproj gem, so it stays off the
   # Flutter bootstrap used by the test job above.
   crashlytics_upload_symbols:
-    runs-on: ubuntu-latest
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
+    env:
+      USE_SELF_HOSTED: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Ensure Ruby is installed
+        if: env.USE_SELF_HOSTED == 'true'
+        run: |
+          set -euo pipefail
+          if ! command -v ruby >/dev/null 2>&1 || ! command -v gem >/dev/null 2>&1; then
+            SUDO=""
+            if [ "$(id -u)" -ne 0 ]; then
+              SUDO="sudo"
+            fi
+            $SUDO apt-get update -qq
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ruby-full
+          fi
       - name: Run Crashlytics upload-symbols script test
         env:
           GEM_HOME: ${{ github.workspace }}/.gem
