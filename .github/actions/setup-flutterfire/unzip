@@ -1,0 +1,29 @@
+#!/bin/bash
+# Copyright 2026, the Chromium project authors.  Please see the AUTHORS file
+# for details. All rights reserved. Use of this source code is governed by a
+# BSD-style license that can be found in the LICENSE file.
+
+# Git for Windows no longer ships unzip, and Git Bash's tar cannot read zip.
+set -euo pipefail
+
+if [ "$#" -ne 5 ] || [ "$1" != "-q" ] || [ "$2" != "-o" ] || [ "$4" != "-d" ]; then
+  echo "unzip: expected -q -o ARCHIVE -d DIR" >&2
+  exit 2
+fi
+
+archive=$3
+dest=$5
+tar_exe="${UNZIP_STANDIN_TAR:-}"
+
+if [ -n "$tar_exe" ]; then
+  exec "$tar_exe" -xf "$archive" -C "$dest"
+fi
+
+if [ -z "${SYSTEMROOT:-}" ] || ! command -v cygpath >/dev/null 2>&1; then
+  echo "unzip: Windows tar.exe is not available" >&2
+  exit 127
+fi
+
+MSYS_NO_PATHCONV=1 exec "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" \
+  -xf "$(cygpath -w "$archive")" \
+  -C "$(cygpath -w "$dest")"

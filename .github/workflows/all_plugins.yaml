@@ -49,6 +49,8 @@ jobs:
           # everything; a shallow clone has neither history nor origin/main
           # ('fatal: Not a valid object name main'). Same as the format job.
           fetch-depth: 0
+      - name: Test Windows unzip stand-in
+        run: bash .github/actions/setup-flutterfire/unzip-test.sh
       - uses: ./.github/actions/setup-flutterfire
         with:
           node: 'false'
