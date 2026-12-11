@@ -165,7 +165,10 @@ enum QueryFetchPolicy {
   /// Prefer the cache, but fetch from the server if the cached data is stale
   preferCache,
 
-  /// Only fetch from the cache
+  /// Fetches query results from the cache without contacting the server.
+  ///
+  /// Throws a [DataConnectError] with [DataConnectErrorCode.cacheMiss] if no
+  /// cache is configured or the query has no cached result.
   cacheOnly,
 
   /// Only fetch from the server
