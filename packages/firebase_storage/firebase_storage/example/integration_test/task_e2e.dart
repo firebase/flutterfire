@@ -10,6 +10,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:firebase_storage_example/firebase_options.dart';
 
@@ -465,6 +466,29 @@ void setupTaskTests() {
           expect(streamError, isA<FirebaseException>());
         },
       );
+
+      test('destroying another engine does not cancel this upload', () async {
+        final file = await createFile('second_engine.bin');
+        final task = uploadRef.putFile(file);
+        final states = <TaskState>[];
+        var engineDestroyed = false;
+        final subscription = task.snapshotEvents.listen((snapshot) async {
+          states.add(snapshot.state);
+          if (!engineDestroyed && snapshot.bytesTransferred > 0) {
+            engineDestroyed = true;
+            await const MethodChannel(
+              'tests/second_engine',
+            ).invokeMethod<void>('createAndDestroy');
+          }
+        });
+
+        final snapshot = await task.timeout(_completerTimeout);
+        await subscription.cancel();
+
+        expect(engineDestroyed, isTrue);
+        expect(snapshot.state, TaskState.success);
+        expect(states.last, TaskState.success);
+      }, skip: kIsWeb || defaultTargetPlatform != TargetPlatform.android);
     });
   });
 }

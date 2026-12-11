@@ -7,6 +7,7 @@ package io.flutter.plugins.firebase.storage
 
 import android.net.Uri
 import android.util.Base64
+import android.util.SparseArray
 import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.firebase.FirebaseApp
@@ -25,17 +26,23 @@ import io.flutter.plugins.firebase.core.FlutterFirebasePluginRegistry
 import java.io.File
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, FirebaseStorageHostApi {
   private var channel: MethodChannel? = null
   private var messenger: BinaryMessenger? = null
+  private val inProgressTasks = SparseArray<FlutterFirebaseStorageTask>()
+  private val eventChannels = ConcurrentHashMap<String, EventChannel>()
+  private val streamHandlers = ConcurrentHashMap<String, StreamHandler>()
 
   override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+    attachedInstances.add(this)
     initInstance(binding.binaryMessenger)
   }
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-    FlutterFirebaseStorageTask.cancelInProgressTasks()
+    attachedInstances.remove(this)
+    cancelInProgressTasks()
     channel?.setMethodCallHandler(null)
     checkNotNull(messenger)
     FirebaseStorageHostApi.setUp(messenger!!, null)
@@ -51,17 +58,45 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
     this.messenger = messenger
   }
 
-  private fun registerEventChannel(
-      prefix: String,
-      identifier: String,
-      handler: StreamHandler
-  ): String {
-    val channelName = "$prefix/$identifier"
-    val channel = EventChannel(messenger, channelName)
-    channel.setStreamHandler(handler)
-    eventChannels[identifier] = channel
-    streamHandlers[identifier] = handler
-    return identifier
+  private fun startTask(
+      storageTask: FlutterFirebaseStorageTask,
+      callback: (Result<String>) -> Unit
+  ) {
+    try {
+      val identifier = UUID.randomUUID().toString().lowercase(Locale.US)
+      val handler =
+          storageTask.startTaskWithMethodChannel(channel!!, identifier) {
+            removeEventChannel(identifier)
+          }
+      val eventChannel =
+          EventChannel(
+              messenger, "$STORAGE_METHOD_CHANNEL_NAME/$STORAGE_TASK_EVENT_NAME/$identifier")
+      eventChannel.setStreamHandler(handler)
+      eventChannels[identifier] = eventChannel
+      streamHandlers[identifier] = handler
+      callback(Result.success(identifier))
+    } catch (e: Exception) {
+      callback(Result.failure(FlutterFirebaseStorageException.parserExceptionToFlutter(e)))
+    }
+  }
+
+  private fun removeEventChannel(identifier: String) {
+    eventChannels.remove(identifier)?.setStreamHandler(null)
+    streamHandlers.remove(identifier)
+  }
+
+  private fun getInProgressTaskForHandle(handle: Int): FlutterFirebaseStorageTask? {
+    synchronized(inProgressTasks) {
+      return inProgressTasks.get(handle)
+    }
+  }
+
+  private fun cancelInProgressTasks() {
+    synchronized(inProgressTasks) {
+      val tasks = List(inProgressTasks.size()) { inProgressTasks.valueAt(it) }
+      inProgressTasks.clear()
+      tasks.forEach { it.destroy() }
+    }
   }
 
   @Synchronized
@@ -284,17 +319,8 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
     val androidMetaData = getMetaDataFromPigeon(settableMetaData)
     val storageTask =
         FlutterFirebaseStorageTask.uploadBytes(
-            handle.toInt(), androidReference, data, androidMetaData)
-    try {
-      val identifier = UUID.randomUUID().toString().lowercase(Locale.US)
-      val handler = storageTask.startTaskWithMethodChannel(channel!!, identifier)
-      callback(
-          Result.success(
-              registerEventChannel(
-                  "$STORAGE_METHOD_CHANNEL_NAME/$STORAGE_TASK_EVENT_NAME", identifier, handler)))
-    } catch (e: Exception) {
-      callback(Result.failure(FlutterFirebaseStorageException.parserExceptionToFlutter(e)))
-    }
+            inProgressTasks, handle.toInt(), androidReference, data, androidMetaData)
+    startTask(storageTask, callback)
   }
 
   override fun referencePutString(
@@ -311,17 +337,8 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
     val bytes = stringToByteData(data, format.toInt())
     val storageTask =
         FlutterFirebaseStorageTask.uploadBytes(
-            handle.toInt(), androidReference, bytes!!, androidMetaData)
-    try {
-      val identifier = UUID.randomUUID().toString().lowercase(Locale.US)
-      val handler = storageTask.startTaskWithMethodChannel(channel!!, identifier)
-      callback(
-          Result.success(
-              registerEventChannel(
-                  "$STORAGE_METHOD_CHANNEL_NAME/$STORAGE_TASK_EVENT_NAME", identifier, handler)))
-    } catch (e: Exception) {
-      callback(Result.failure(FlutterFirebaseStorageException.parserExceptionToFlutter(e)))
-    }
+            inProgressTasks, handle.toInt(), androidReference, bytes!!, androidMetaData)
+    startTask(storageTask, callback)
   }
 
   override fun referencePutFile(
@@ -335,20 +352,12 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
     val androidReference = getReferenceFromPigeon(app, reference)
     val storageTask =
         FlutterFirebaseStorageTask.uploadFile(
+            inProgressTasks,
             handle.toInt(),
             androidReference,
             Uri.fromFile(File(filePath)),
             settableMetaData?.let { getMetaDataFromPigeon(it) })
-    try {
-      val identifier = UUID.randomUUID().toString().lowercase(Locale.US)
-      val handler = storageTask.startTaskWithMethodChannel(channel!!, identifier)
-      callback(
-          Result.success(
-              registerEventChannel(
-                  "$STORAGE_METHOD_CHANNEL_NAME/$STORAGE_TASK_EVENT_NAME", identifier, handler)))
-    } catch (e: Exception) {
-      callback(Result.failure(FlutterFirebaseStorageException.parserExceptionToFlutter(e)))
-    }
+    startTask(storageTask, callback)
   }
 
   override fun referenceDownloadFile(
@@ -360,17 +369,9 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
   ) {
     val androidReference = getReferenceFromPigeon(app, reference)
     val storageTask =
-        FlutterFirebaseStorageTask.downloadFile(handle.toInt(), androidReference, File(filePath))
-    try {
-      val identifier = UUID.randomUUID().toString().lowercase(Locale.US)
-      val handler = storageTask.startTaskWithMethodChannel(channel!!, identifier)
-      callback(
-          Result.success(
-              registerEventChannel(
-                  "$STORAGE_METHOD_CHANNEL_NAME/$STORAGE_TASK_EVENT_NAME", identifier, handler)))
-    } catch (e: Exception) {
-      callback(Result.failure(FlutterFirebaseStorageException.parserExceptionToFlutter(e)))
-    }
+        FlutterFirebaseStorageTask.downloadFile(
+            inProgressTasks, handle.toInt(), androidReference, File(filePath))
+    startTask(storageTask, callback)
   }
 
   override fun taskPause(
@@ -378,7 +379,7 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
       handle: Long,
       callback: (Result<Map<String, Any>>) -> Unit
   ) {
-    val storageTask = FlutterFirebaseStorageTask.getInProgressTaskForHandle(handle.toInt())
+    val storageTask = getInProgressTaskForHandle(handle.toInt())
     if (storageTask == null) {
       val statusMap = HashMap<String, Any>()
       statusMap["status"] = false
@@ -407,7 +408,7 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
       handle: Long,
       callback: (Result<Map<String, Any>>) -> Unit
   ) {
-    val storageTask = FlutterFirebaseStorageTask.getInProgressTaskForHandle(handle.toInt())
+    val storageTask = getInProgressTaskForHandle(handle.toInt())
     if (storageTask == null) {
       val statusMap = HashMap<String, Any>()
       statusMap["status"] = false
@@ -436,7 +437,7 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
       handle: Long,
       callback: (Result<Map<String, Any>>) -> Unit
   ) {
-    val storageTask = FlutterFirebaseStorageTask.getInProgressTaskForHandle(handle.toInt())
+    val storageTask = getInProgressTaskForHandle(handle.toInt())
     if (storageTask == null) {
       val statusMap = HashMap<String, Any>()
       statusMap["status"] = false
@@ -501,9 +502,11 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
   override fun didReinitializeFirebaseCore(): Task<Void> {
     val taskCompletionSource = TaskCompletionSource<Void>()
     cachedThreadPool.execute {
-      FlutterFirebaseStorageTask.cancelInProgressTasks()
+      attachedInstances.forEach {
+        it.cancelInProgressTasks()
+        it.removeEventListeners()
+      }
       taskCompletionSource.setResult(null)
-      removeEventListeners()
     }
     return taskCompletionSource.task
   }
@@ -513,8 +516,10 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
     const val STORAGE_TASK_EVENT_NAME = "taskEvent"
     const val DEFAULT_ERROR_CODE = "firebase_storage"
 
-    val eventChannels: MutableMap<String, EventChannel> = HashMap()
-    val streamHandlers: MutableMap<String, StreamHandler> = HashMap()
+    // FlutterFirebasePluginRegistry keeps one instance per channel name, so reinitialization
+    // reaches only the last attached engine.
+    private val attachedInstances: MutableSet<FlutterFirebaseStoragePlugin> =
+        ConcurrentHashMap.newKeySet()
 
     fun getExceptionDetails(exception: Exception): Map<String, String> {
       val storageException = FlutterFirebaseStorageException.parserExceptionToFlutter(exception)
