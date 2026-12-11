@@ -16,7 +16,7 @@ internal class TaskStateChannelStreamHandler(
     private val flutterTask: FlutterFirebaseStorageTask,
     private val androidStorage: FirebaseStorage,
     task: Any,
-    private val identifier: String
+    private val onCancel: () -> Unit
 ) : StreamHandler {
 
   private val androidTask: StorageTask<*> = task as StorageTask<*>
@@ -78,14 +78,7 @@ internal class TaskStateChannelStreamHandler(
   override fun onCancel(arguments: Any?) {
     if (!androidTask.isCanceled) androidTask.cancel()
     if (!flutterTask.isDestroyed()) flutterTask.destroy()
-    val eventChannel = FlutterFirebaseStoragePlugin.eventChannels[identifier]
-    if (eventChannel != null) {
-      eventChannel.setStreamHandler(null)
-      FlutterFirebaseStoragePlugin.eventChannels.remove(identifier)
-    }
-    if (FlutterFirebaseStoragePlugin.streamHandlers[identifier] != null) {
-      FlutterFirebaseStoragePlugin.streamHandlers.remove(identifier)
-    }
+    onCancel()
   }
 
   private fun getTaskEventMap(
