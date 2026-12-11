@@ -196,10 +196,7 @@ extension FLTFirebaseAuthPlugin: MultiFactorUserHostApi, MultiFactoResolverHostA
     }
     TOTPMultiFactorGenerator.generateSecret(with: multiFactorSession) { secret, error in
       if let error {
-        completion(
-          .failure(
-            FlutterError(
-              code: "generate-secret-failed", message: error.localizedDescription, details: nil)))
+        completion(.failure(AuthErrors.convertToFlutterError(error)))
       } else if let secret {
         self.multiFactorTotpSecretMap[secret.sharedSecretKey()] = secret
         completion(.success(PigeonParser.getPigeonTotpSecret(secret)))
