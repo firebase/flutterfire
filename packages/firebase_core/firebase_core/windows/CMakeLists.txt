@@ -27,7 +27,11 @@ if(existing_version VERSION_EQUAL FIREBASE_SDK_VERSION)
 else()
     set(firebase_sdk_url "https://dl.google.com/firebase/sdk/cpp/firebase_cpp_sdk_windows_${FIREBASE_SDK_VERSION}.zip")
     set(firebase_sdk_filename "${CMAKE_BINARY_DIR}/firebase_cpp_sdk_windows_${FIREBASE_SDK_VERSION}.zip")
-    set(extracted_path "${CMAKE_BINARY_DIR}/extracted")
+    # Extract each SDK version into its own folder, so a build after
+    # FIREBASE_SDK_VERSION changes extracts the new SDK instead of reusing the
+    # one extracted for the previous version.
+    set(extracted_root "${CMAKE_BINARY_DIR}/extracted")
+    set(extracted_path "${extracted_root}/${FIREBASE_SDK_VERSION}")
     # Download and extract under temporary names and rename only once each step
     # has finished, so a build that is interrupted or fails half way does not
     # leave a partial zip or a partial SDK that later builds take as the cache.
@@ -47,7 +51,9 @@ else()
     endif()
 
     if(NOT EXISTS ${extracted_path})
-        file(REMOVE_RECURSE "${extracted_path}.part")
+        # Remove SDKs extracted for other versions (several GB each), including
+        # the one in extracted/ itself from before this layout.
+        file(REMOVE_RECURSE "${extracted_root}" "${extracted_root}.part")
         file(MAKE_DIRECTORY "${extracted_path}.part")
         file(ARCHIVE_EXTRACT INPUT ${firebase_sdk_filename}
              DESTINATION "${extracted_path}.part")
