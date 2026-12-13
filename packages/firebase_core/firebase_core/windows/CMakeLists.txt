@@ -52,8 +52,11 @@ else()
 
     if(NOT EXISTS ${extracted_path})
         # Remove SDKs extracted for other versions (several GB each), including
-        # the one in extracted/ itself from before this layout.
-        file(REMOVE_RECURSE "${extracted_root}" "${extracted_root}.part")
+        # the one in extracted/ itself from before this layout. Keep extracted/
+        # itself: on Windows a folder that is still being deleted can't be
+        # created again right away.
+        file(GLOB stale_sdks "${extracted_root}/*")
+        file(REMOVE_RECURSE ${stale_sdks} "${extracted_root}.part")
         file(MAKE_DIRECTORY "${extracted_path}.part")
         file(ARCHIVE_EXTRACT INPUT ${firebase_sdk_filename}
              DESTINATION "${extracted_path}.part")
