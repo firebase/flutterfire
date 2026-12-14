@@ -7,7 +7,7 @@
 
 import PackageDescription
 
-let libraryVersion = "14.1.0"
+let libraryVersion = "14.2.0"
 
 let package = Package(
   name: "firebase_storage",

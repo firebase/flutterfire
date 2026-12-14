@@ -3,6 +3,199 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-14 - [BoM 5.3.0](https://github.com/firebase/flutterfire/blob/main/VERSIONS.md#flutter-bom-530-2026-12-14)
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`cloud_firestore` - `v7.3.0`](#cloud_firestore---v730)
+ - [`cloud_firestore_platform_interface` - `v8.3.0`](#cloud_firestore_platform_interface---v830)
+ - [`cloud_firestore_web` - `v5.10.0`](#cloud_firestore_web---v5100)
+ - [`cloud_functions` - `v7.2.0`](#cloud_functions---v720)
+ - [`firebase_ai` - `v5.3.0`](#firebase_ai---v530)
+ - [`firebase_analytics` - `v13.2.0`](#firebase_analytics---v1320)
+ - [`firebase_app_check` - `v0.5.3`](#firebase_app_check---v053)
+ - [`firebase_app_check_platform_interface` - `v0.5.3+5`](#firebase_app_check_platform_interface---v0535)
+ - [`firebase_app_check_web` - `v0.3.3+5`](#firebase_app_check_web---v0335)
+ - [`firebase_app_installations` - `v0.5.3`](#firebase_app_installations---v053)
+ - [`firebase_auth` - `v7.2.0`](#firebase_auth---v720)
+ - [`firebase_auth_platform_interface` - `v9.3.0`](#firebase_auth_platform_interface---v930)
+ - [`firebase_auth_web` - `v6.5.0`](#firebase_auth_web---v650)
+ - [`firebase_core` - `v5.3.0`](#firebase_core---v530)
+ - [`firebase_core_web` - `v4.3.0`](#firebase_core_web---v430)
+ - [`firebase_crashlytics` - `v6.2.0`](#firebase_crashlytics---v620)
+ - [`firebase_data_connect` - `v0.4.3`](#firebase_data_connect---v043)
+ - [`firebase_database` - `v13.2.0`](#firebase_database---v1320)
+ - [`firebase_database_platform_interface` - `v0.4.4+11`](#firebase_database_platform_interface---v04411)
+ - [`firebase_in_app_messaging` - `v0.10.3`](#firebase_in_app_messaging---v0103)
+ - [`firebase_messaging` - `v17.2.0`](#firebase_messaging---v1720)
+ - [`firebase_messaging_platform_interface` - `v4.12.1`](#firebase_messaging_platform_interface---v4121)
+ - [`firebase_performance` - `v0.12.3`](#firebase_performance---v0123)
+ - [`firebase_remote_config` - `v7.2.0`](#firebase_remote_config---v720)
+ - [`firebase_storage` - `v14.2.0`](#firebase_storage---v1420)
+ - [`firebase_storage_platform_interface` - `v6.1.1`](#firebase_storage_platform_interface---v611)
+
+---
+
+#### `cloud_firestore` - `v7.3.0`
+
+ - **FIX**(cloud_firestore): encode DocumentReference values in query cursors ([#19054](https://github.com/firebase/flutterfire/issues/19054)). ([b8108d67](https://github.com/firebase/flutterfire/commit/b8108d6740690e8d09ccfbf7b1ea6c69a97dd7a9))
+ - **FIX**(cloud_firestore,apple): speed up Swift query snapshot encoding ([#18995](https://github.com/firebase/flutterfire/issues/18995)). ([ef580d77](https://github.com/firebase/flutterfire/commit/ef580d770d341e2b77d1c8ee45d0ed630d9a6371))
+ - **FIX**(firestore,windows): reject empty and reserved field names before the SDK ([#18953](https://github.com/firebase/flutterfire/issues/18953)). ([bbdc38ef](https://github.com/firebase/flutterfire/commit/bbdc38ef60aaf54df632b25d9ddad2c968eab419))
+ - **FIX**(firestore,apple): reuse converted documents in query snapshots ([#18878](https://github.com/firebase/flutterfire/issues/18878)). ([3506f76e](https://github.com/firebase/flutterfire/commit/3506f76e4b5241ae2b930be373f9e927c77362ed))
+ - **FIX**(firestore,apple): do not terminate every Firestore instance when another engine initializes Firebase ([#18990](https://github.com/firebase/flutterfire/issues/18990)). ([de66beef](https://github.com/firebase/flutterfire/commit/de66beef0ed7dd51593915e0d5f430a48a4e5a84))
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+ - **FEAT**(firestore): add web pipeline writes and atomic execute ([#18954](https://github.com/firebase/flutterfire/issues/18954)). ([2847e20a](https://github.com/firebase/flutterfire/commit/2847e20a53085baac9e0c4b8c8ac56d22cce9d92))
+ - **DOCS**(cloud_firestore): document isolate limitations and recommended usage ([#19004](https://github.com/firebase/flutterfire/issues/19004)). ([29833e68](https://github.com/firebase/flutterfire/commit/29833e688a55939689f28de3e4af0c76c85ed9f5))
+
+#### `cloud_firestore_platform_interface` - `v8.3.0`
+
+ - **FIX**(cloud_firestore,apple): speed up Swift query snapshot encoding ([#18995](https://github.com/firebase/flutterfire/issues/18995)). ([ef580d77](https://github.com/firebase/flutterfire/commit/ef580d770d341e2b77d1c8ee45d0ed630d9a6371))
+ - **FEAT**(firestore): add web pipeline writes and atomic execute ([#18954](https://github.com/firebase/flutterfire/issues/18954)). ([2847e20a](https://github.com/firebase/flutterfire/commit/2847e20a53085baac9e0c4b8c8ac56d22cce9d92))
+
+#### `cloud_firestore_web` - `v5.10.0`
+
+ - **FEAT**(firestore): add web pipeline writes and atomic execute ([#18954](https://github.com/firebase/flutterfire/issues/18954)). ([2847e20a](https://github.com/firebase/flutterfire/commit/2847e20a53085baac9e0c4b8c8ac56d22cce9d92))
+
+#### `cloud_functions` - `v7.2.0`
+
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FIX**(cloud_functions): keep Apple stream numbers 0 and 1 as JSON numbers ([#18983](https://github.com/firebase/flutterfire/issues/18983)). ([6a80b1b5](https://github.com/firebase/flutterfire/commit/6a80b1b5eea1ea86ba8c7e7bf2a8525cabb77126))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
+#### `firebase_ai` - `v5.3.0`
+
+ - **FIX**(firebase_ai): export LiveServerSetupComplete ([#18963](https://github.com/firebase/flutterfire/issues/18963)). ([4d87bf08](https://github.com/firebase/flutterfire/commit/4d87bf088dbac60feab9c84b1394eab9fce20438))
+ - **FEAT**(firebase_ai): expose Live API usage metadata ([#18962](https://github.com/firebase/flutterfire/issues/18962)). ([04e10fbe](https://github.com/firebase/flutterfire/commit/04e10fbe97c3cb695bb8833c46abab91a14a6102))
+ - **DOCS**(firebaseai): document tool combinations in Tool.functionDeclarations ([#18750](https://github.com/firebase/flutterfire/issues/18750)). ([e19b0809](https://github.com/firebase/flutterfire/commit/e19b0809986f410e8425791b7bffc04c464482db))
+
+#### `firebase_analytics` - `v13.2.0`
+
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
+#### `firebase_app_check` - `v0.5.3`
+
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+ - **FEAT**(app_check): support CLI-provisioned debug tokens on Apple and Web ([#18947](https://github.com/firebase/flutterfire/issues/18947)). ([0e5d7621](https://github.com/firebase/flutterfire/commit/0e5d76216c396ce0d3c0dd479519b4feec613e5a))
+ - **FEAT**(app_check): allow Swift Package Manager builds without the reCAPTCHA Enterprise SDK ([#18981](https://github.com/firebase/flutterfire/issues/18981)). ([479a27bb](https://github.com/firebase/flutterfire/commit/479a27bb36a6b0a54b3704c4f6b9eeade4aea7ed))
+ - **FEAT**(firebase_app_check,windows): add custom App Check provider support ([#18576](https://github.com/firebase/flutterfire/issues/18576)). ([4b71d1d8](https://github.com/firebase/flutterfire/commit/4b71d1d8377b116de1987780ff8f616e803d91f1))
+
+#### `firebase_app_check_platform_interface` - `v0.5.3+5`
+
+ - **FEAT**(app_check): allow Swift Package Manager builds without the reCAPTCHA Enterprise SDK ([#18981](https://github.com/firebase/flutterfire/issues/18981)). ([479a27bb](https://github.com/firebase/flutterfire/commit/479a27bb36a6b0a54b3704c4f6b9eeade4aea7ed))
+ - **FEAT**(firebase_app_check,windows): add custom App Check provider support ([#18576](https://github.com/firebase/flutterfire/issues/18576)). ([4b71d1d8](https://github.com/firebase/flutterfire/commit/4b71d1d8377b116de1987780ff8f616e803d91f1))
+
+#### `firebase_app_check_web` - `v0.3.3+5`
+
+ - **FEAT**(app_check): support CLI-provisioned debug tokens on Apple and Web ([#18947](https://github.com/firebase/flutterfire/issues/18947)). ([0e5d7621](https://github.com/firebase/flutterfire/commit/0e5d76216c396ce0d3c0dd479519b4feec613e5a))
+
+#### `firebase_app_installations` - `v0.5.3`
+
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
+#### `firebase_auth` - `v7.2.0`
+
+ - **FIX**(auth,windows): populate ID token claims and metadata ([#19050](https://github.com/firebase/flutterfire/issues/19050)). ([581348da](https://github.com/firebase/flutterfire/commit/581348da88b5df7030b12464cdb168a48e80b520))
+ - **FIX**(auth): surface generateSecret failures as FirebaseAuthException ([#19034](https://github.com/firebase/flutterfire/issues/19034)). ([97cc73ff](https://github.com/firebase/flutterfire/commit/97cc73fff05351eafd1ce46e772d3f132793fdbe))
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+ - **FEAT**(auth,web): let apps keep the Auth emulator origin outside debug ([#19013](https://github.com/firebase/flutterfire/issues/19013)). ([703f1023](https://github.com/firebase/flutterfire/commit/703f102378864013a136649f028390d24f1e6c14))
+ - **DOCS**(firebase_auth): correct plist filename and REVERSED_CLIENT_ID key in example README ([#18915](https://github.com/firebase/flutterfire/issues/18915)). ([c4ec4145](https://github.com/firebase/flutterfire/commit/c4ec41457744e3e53894c61cbfa55b112d17886c))
+
+#### `firebase_auth_platform_interface` - `v9.3.0`
+
+ - **FIX**(auth): surface generateSecret failures as FirebaseAuthException ([#19034](https://github.com/firebase/flutterfire/issues/19034)). ([97cc73ff](https://github.com/firebase/flutterfire/commit/97cc73fff05351eafd1ce46e772d3f132793fdbe))
+ - **FEAT**(auth,web): let apps keep the Auth emulator origin outside debug ([#19013](https://github.com/firebase/flutterfire/issues/19013)). ([703f1023](https://github.com/firebase/flutterfire/commit/703f102378864013a136649f028390d24f1e6c14))
+
+#### `firebase_auth_web` - `v6.5.0`
+
+ - **FIX**(auth,web): keep an explicit scheme in useAuthEmulator's host ([#19036](https://github.com/firebase/flutterfire/issues/19036)). ([b281b11e](https://github.com/firebase/flutterfire/commit/b281b11ee6ce2781954b68b8834ecdf2e8ddac75))
+ - **FIX**(auth,web): convert TotpMultiFactorGenerator.generateSecret errors to FirebaseAuthException ([#19029](https://github.com/firebase/flutterfire/issues/19029)). ([e7e21f3b](https://github.com/firebase/flutterfire/commit/e7e21f3b66774f405d6b0d68ea1f419f829f360f))
+ - **FIX**(auth,web): return signInSecondFactor from getIdTokenResult ([#18895](https://github.com/firebase/flutterfire/issues/18895)). ([b9f25af1](https://github.com/firebase/flutterfire/commit/b9f25af16eca6c831fe60d6c34b1fc31c620480a))
+ - **FEAT**(auth,web): let apps keep the Auth emulator origin outside debug ([#19013](https://github.com/firebase/flutterfire/issues/19013)). ([703f1023](https://github.com/firebase/flutterfire/commit/703f102378864013a136649f028390d24f1e6c14))
+
+#### `firebase_core` - `v5.3.0`
+
+ - **FIX**(core,windows): don't reuse a partial Firebase SDK download or extraction ([#19043](https://github.com/firebase/flutterfire/issues/19043)). ([6f05ff4a](https://github.com/firebase/flutterfire/commit/6f05ff4af4c71deb6e851f566822873d33f50df3))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+ - **FEAT**(core): bump Firebase Android SDK to 35.3.0 ([#19063](https://github.com/firebase/flutterfire/issues/19063)). ([4ca4a4d4](https://github.com/firebase/flutterfire/commit/4ca4a4d48a5eee7c66b8240e0349206e20a6aad2))
+ - **FEAT**(core): bump Firebase C++ SDK to 14.2.0 ([#18978](https://github.com/firebase/flutterfire/issues/18978)). ([e6f7fc84](https://github.com/firebase/flutterfire/commit/e6f7fc84be1f4004c70bac416600808a431fa2e6))
+
+#### `firebase_core_web` - `v4.3.0`
+
+ - **FIX**(core,web): fail initializeApp instead of hanging when an SDK script cannot load ([#18965](https://github.com/firebase/flutterfire/issues/18965)). ([1e500b3a](https://github.com/firebase/flutterfire/commit/1e500b3a39ae92a89cba33f658ceb6fffdeb1fca))
+ - **FEAT**(core): bump Firebase JS SDK to 13.4.0 ([#18986](https://github.com/firebase/flutterfire/issues/18986)). ([b4c634a9](https://github.com/firebase/flutterfire/commit/b4c634a9ea690f68afabdab394e25553b7dd4188))
+
+#### `firebase_crashlytics` - `v6.2.0`
+
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
+#### `firebase_data_connect` - `v0.4.3`
+
+ - **FIX**(firebase_data_connect): keep the right second for pre-1970 timestamp fractions ([#19008](https://github.com/firebase/flutterfire/issues/19008)). ([5c073cfd](https://github.com/firebase/flutterfire/commit/5c073cfd35791a5e160e4a2d40e09900eddde8a2))
+ - **FIX**(firebase_data_connect): preserve leading zeros in timestamp fractions ([#19006](https://github.com/firebase/flutterfire/issues/19006)). ([81232fca](https://github.com/firebase/flutterfire/commit/81232fca8296168b6b4aaf203179ba8ef060bff5))
+
+#### `firebase_database` - `v13.2.0`
+
+ - **FIX**(database): generate 0-based childKeys for List values in MethodChannelDataSnapshot. ([#18825](https://github.com/firebase/flutterfire/issues/18825)). ([f683003b](https://github.com/firebase/flutterfire/commit/f683003bbe01d3f514a016c85ad85b8eaf1fb690))
+ - **FIX**(database,android): stop a pending transaction handler from blocking the database forever ([#18836](https://github.com/firebase/flutterfire/issues/18836)). ([97d01dd5](https://github.com/firebase/flutterfire/commit/97d01dd5631bf7079fdd5e66d240958e88f4c6da))
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
+#### `firebase_database_platform_interface` - `v0.4.4+11`
+
+ - **FIX**(database): generate 0-based childKeys for List values in MethodChannelDataSnapshot. ([#18825](https://github.com/firebase/flutterfire/issues/18825)). ([f683003b](https://github.com/firebase/flutterfire/commit/f683003bbe01d3f514a016c85ad85b8eaf1fb690))
+
+#### `firebase_in_app_messaging` - `v0.10.3`
+
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
+#### `firebase_messaging` - `v17.2.0`
+
+ - **REFACTOR**(messaging,android): use typed Bundle access for background metadata ([#19011](https://github.com/firebase/flutterfire/issues/19011)). ([d76c354b](https://github.com/firebase/flutterfire/commit/d76c354b1de5657c3cd5955c69b06caab31ad2c5))
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+ - **DOCS**(messaging): document the opt-in that register() needs ([#18970](https://github.com/firebase/flutterfire/issues/18970)). ([79660388](https://github.com/firebase/flutterfire/commit/7966038831a6daa61e08b92b2e5ac268d134ad63))
+
+#### `firebase_messaging_platform_interface` - `v4.12.1`
+
+ - **FIX**(messaging): retry background handler registration ([#19049](https://github.com/firebase/flutterfire/issues/19049)). ([5faff75a](https://github.com/firebase/flutterfire/commit/5faff75a38e66590c9a0d55f0bb942692336cf02))
+
+#### `firebase_performance` - `v0.12.3`
+
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
+#### `firebase_remote_config` - `v7.2.0`
+
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
+#### `firebase_storage` - `v14.2.0`
+
+ - **FIX**(storage): keep tasks alive when snapshotEvents listeners cancel, and scope Android task registries per engine ([#18839](https://github.com/firebase/flutterfire/issues/18839)). ([8b10ab2d](https://github.com/firebase/flutterfire/commit/8b10ab2d0cca0d25fa87f113b5feb27d6be59808))
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FIX**(storage): parse Storage emulator download URLs that use 127.0.0.1 ([#18989](https://github.com/firebase/flutterfire/issues/18989)). ([b3b514b5](https://github.com/firebase/flutterfire/commit/b3b514b56e6db498d3b6830fd7b9d9b0fa1325f2))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
+#### `firebase_storage_platform_interface` - `v6.1.1`
+
+ - **FIX**(storage): keep tasks alive when snapshotEvents listeners cancel, and scope Android task registries per engine ([#18839](https://github.com/firebase/flutterfire/issues/18839)). ([8b10ab2d](https://github.com/firebase/flutterfire/commit/8b10ab2d0cca0d25fa87f113b5feb27d6be59808))
+
+
 ## 2026-11-16 - [BoM 5.2.0](https://github.com/firebase/flutterfire/blob/main/VERSIONS.md#flutter-bom-520-2026-11-16)
 
 ### Changes

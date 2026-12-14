@@ -1,3 +1,10 @@
+## 13.2.0
+
+ - **FIX**(database): generate 0-based childKeys for List values in MethodChannelDataSnapshot. ([#18825](https://github.com/firebase/flutterfire/issues/18825)). ([f683003b](https://github.com/firebase/flutterfire/commit/f683003bbe01d3f514a016c85ad85b8eaf1fb690))
+ - **FIX**(database,android): stop a pending transaction handler from blocking the database forever ([#18836](https://github.com/firebase/flutterfire/issues/18836)). ([97d01dd5](https://github.com/firebase/flutterfire/commit/97d01dd5631bf7079fdd5e66d240958e88f4c6da))
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
 ## 13.1.0
 
  - **FIX**: pass analyze and format on Flutter 3.50 ([#18950](https://github.com/firebase/flutterfire/issues/18950)). ([e5339880](https://github.com/firebase/flutterfire/commit/e53398808f6d78b293d4ac1455f296b9257a096d))

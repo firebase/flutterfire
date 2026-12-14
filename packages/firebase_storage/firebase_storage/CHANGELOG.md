@@ -1,3 +1,10 @@
+## 14.2.0
+
+ - **FIX**(storage): keep tasks alive when snapshotEvents listeners cancel, and scope Android task registries per engine ([#18839](https://github.com/firebase/flutterfire/issues/18839)). ([8b10ab2d](https://github.com/firebase/flutterfire/commit/8b10ab2d0cca0d25fa87f113b5feb27d6be59808))
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FIX**(storage): parse Storage emulator download URLs that use 127.0.0.1 ([#18989](https://github.com/firebase/flutterfire/issues/18989)). ([b3b514b5](https://github.com/firebase/flutterfire/commit/b3b514b56e6db498d3b6830fd7b9d9b0fa1325f2))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
 ## 14.1.0
 
  - **FIX**: pass analyze and format on Flutter 3.50 ([#18950](https://github.com/firebase/flutterfire/issues/18950)). ([e5339880](https://github.com/firebase/flutterfire/commit/e53398808f6d78b293d4ac1455f296b9257a096d))

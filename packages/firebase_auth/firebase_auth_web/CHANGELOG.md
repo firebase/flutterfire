@@ -1,3 +1,10 @@
+## 6.5.0
+
+ - **FIX**(auth,web): keep an explicit scheme in useAuthEmulator's host ([#19036](https://github.com/firebase/flutterfire/issues/19036)). ([b281b11e](https://github.com/firebase/flutterfire/commit/b281b11ee6ce2781954b68b8834ecdf2e8ddac75))
+ - **FIX**(auth,web): convert TotpMultiFactorGenerator.generateSecret errors to FirebaseAuthException ([#19029](https://github.com/firebase/flutterfire/issues/19029)). ([e7e21f3b](https://github.com/firebase/flutterfire/commit/e7e21f3b66774f405d6b0d68ea1f419f829f360f))
+ - **FIX**(auth,web): return signInSecondFactor from getIdTokenResult ([#18895](https://github.com/firebase/flutterfire/issues/18895)). ([b9f25af1](https://github.com/firebase/flutterfire/commit/b9f25af16eca6c831fe60d6c34b1fc31c620480a))
+ - **FEAT**(auth,web): let apps keep the Auth emulator origin outside debug ([#19013](https://github.com/firebase/flutterfire/issues/19013)). ([703f1023](https://github.com/firebase/flutterfire/commit/703f102378864013a136649f028390d24f1e6c14))
+
 ## 6.4.0
 
  - **FIX**(core,appcheck,web): start when the browser blocks web storage ([#18946](https://github.com/firebase/flutterfire/issues/18946)). ([229e08e8](https://github.com/firebase/flutterfire/commit/229e08e8f0b197c1eef240db73a716d7f948c2a1))

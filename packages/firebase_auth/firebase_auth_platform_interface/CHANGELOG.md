@@ -1,3 +1,8 @@
+## 9.3.0
+
+ - **FIX**(auth): surface generateSecret failures as FirebaseAuthException ([#19034](https://github.com/firebase/flutterfire/issues/19034)). ([97cc73ff](https://github.com/firebase/flutterfire/commit/97cc73fff05351eafd1ce46e772d3f132793fdbe))
+ - **FEAT**(auth,web): let apps keep the Auth emulator origin outside debug ([#19013](https://github.com/firebase/flutterfire/issues/19013)). ([703f1023](https://github.com/firebase/flutterfire/commit/703f102378864013a136649f028390d24f1e6c14))
+
 ## 9.2.0
 
  - **FEAT**(android): migrate plugins to built-in Kotlin on Flutter 3.44 ([#18922](https://github.com/firebase/flutterfire/issues/18922)). ([1abe0561](https://github.com/firebase/flutterfire/commit/1abe05614d03f22782f597f847c1fc9c8c57f016))

@@ -7,7 +7,7 @@
 
 import PackageDescription
 
-let libraryVersionString = "5.2.0"
+let libraryVersionString = "5.3.0"
 let firebaseSdkVersion: Version = "13.3.0"
 
 let package = Package(
