@@ -51,7 +51,9 @@ void main() {
 
     firestore.settings = const Settings(persistenceEnabled: true);
 
-    expect(persistentCacheSettings!.has('cacheSizeBytes'), isFalse);
+    final settings = persistentCacheSettings;
+    expect(settings, isNotNull);
+    expect(settings?.has('cacheSizeBytes'), isFalse);
   });
 
   test('settings passes cacheSizeBytes when it is set', () {
@@ -62,9 +64,8 @@ void main() {
       cacheSizeBytes: 50000000,
     );
 
-    expect(
-      (persistentCacheSettings!['cacheSizeBytes'] as JSNumber?)?.toDartInt,
-      50000000,
-    );
+    final settings = persistentCacheSettings;
+    expect(settings, isNotNull);
+    expect((settings?['cacheSizeBytes'] as JSNumber?)?.toDartInt, 50000000);
   });
 }
