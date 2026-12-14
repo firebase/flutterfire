@@ -9,7 +9,6 @@ import 'package:glob/glob.dart';
 
 import 'dart:io';
 
-import 'package:cli_util/cli_logging.dart' as logging;
 import 'package:yaml/yaml.dart';
 
 import 'firebase_sdk_version_spm.dart';
@@ -35,7 +34,7 @@ Future<melos.MelosWorkspace> getMelosWorkspace() async {
   );
   final workspace = await melos.MelosWorkspace.fromConfig(
     await melos.MelosWorkspaceConfig.fromWorkspaceRoot(Directory.current),
-    logger: melos.MelosLogger(logging.Logger.standard()),
+    logger: melos.MelosLogger(melos.Logger.standard()),
     packageFilters: packageFilters,
   );
   return workspace;

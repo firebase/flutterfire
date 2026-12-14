@@ -77,6 +77,7 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
   late bool _autoInitEnabled;
 
   static bool _bgHandlerInitialized = false;
+  static Future<void>? _bgHandlerInitialization;
 
   /// Returns a stub instance to allow the platform interface to access
   /// the class instance statically.
@@ -295,19 +296,49 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
       return;
     }
 
-    if (!_bgHandlerInitialized) {
-      _bgHandlerInitialized = true;
-      final CallbackHandle bgHandle = PluginUtilities.getCallbackHandle(
-        _firebaseMessagingCallbackDispatcher,
-      )!;
-      final CallbackHandle userHandle = PluginUtilities.getCallbackHandle(
-        handler,
-      )!;
-      await channel.invokeMapMethod('Messaging#startBackgroundIsolate', {
-        'pluginCallbackHandle': bgHandle.toRawHandle(),
-        'userCallbackHandle': userHandle.toRawHandle(),
-      });
+    if (_bgHandlerInitialized) {
+      return;
     }
+
+    // Validate the callback handles before the shared future is stored, so a
+    // non-top-level handler throws `ArgumentError` synchronously instead of
+    // leaving a failed initialization behind for concurrent callers.
+    final CallbackHandle? bgHandle = PluginUtilities.getCallbackHandle(
+      _firebaseMessagingCallbackDispatcher,
+    );
+    final CallbackHandle? userHandle = PluginUtilities.getCallbackHandle(
+      handler,
+    );
+    if (bgHandle == null || userHandle == null) {
+      throw ArgumentError(
+        'The background message handler must be a top-level or static function.',
+      );
+    }
+
+    final initialization = _bgHandlerInitialization ??= _startBackgroundIsolate(
+      bgHandle,
+      userHandle,
+    );
+    try {
+      await initialization;
+    } finally {
+      // Keep both fields consistent: once registration settles, the stored
+      // future is no longer needed.
+      if (identical(_bgHandlerInitialization, initialization)) {
+        _bgHandlerInitialization = null;
+      }
+    }
+  }
+
+  Future<void> _startBackgroundIsolate(
+    CallbackHandle bgHandle,
+    CallbackHandle userHandle,
+  ) async {
+    await channel.invokeMapMethod('Messaging#startBackgroundIsolate', {
+      'pluginCallbackHandle': bgHandle.toRawHandle(),
+      'userCallbackHandle': userHandle.toRawHandle(),
+    });
+    _bgHandlerInitialized = true;
   }
 
   @override

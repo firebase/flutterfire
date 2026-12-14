@@ -115,8 +115,7 @@ jobs:
           melos run check-license-header
 
   format:
-    # switch back to ubuntu-latest when swiftformat is working again
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -141,24 +140,36 @@ jobs:
       - uses: bluefireteam/melos-action@b79b63bcd183f823740a7976cbdb4b0fc95a0eb8
         with:
           melos-version: '5.3.0'
-      - uses: Homebrew/actions/setup-homebrew@d482da0e602890d3160aade42e72c8556103bf04
       - name: 'Install Tools'
         run: |
-          alias python=python3
+          set -euo pipefail
+          FORMAT_VENV="$RUNNER_TEMP/format-venv"
           flutter pub global activate flutter_plugin_tools
-          brew install swiftformat
-          brew install clang-format
-          brew link --overwrite --force clang-format
+          if ! python3 -m venv "$FORMAT_VENV"; then
+            sudo apt-get update -qq
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-venv
+            python3 -m venv "$FORMAT_VENV"
+          fi
+          "$FORMAT_VENV/bin/pip" install --quiet "clang-format>=23,<24"
+          echo "$FORMAT_VENV/bin" >> "$GITHUB_PATH"
       - name: 'Formatter version'
         run: |
           clang-format --version
-          swiftformat --version
-      - name: 'Dart, Java, Objective-C and Swift'
+          swift format --version
+      - name: 'Dart, Java, Kotlin, C/C++, Objective-C and Swift'
         run: |
+          set -euo pipefail
           # See prime_format_package_config.dart. Without this, Flutter 3.50
           # makes the formatter pub-get every package and the job times out.
           dart .github/workflows/scripts/prime_format_package_config.dart
           flutter pub global run flutter_plugin_tools format --base-branch=origin/main
+          # flutter_plugin_tools invokes Apple swift-format via xcrun (macOS-only),
+          # so run the Swift toolchain's bundled swift-format directly on Linux.
+          mapfile -d '' swift_files < <(git ls-files -z -- 'packages/**/*.swift')
+          if (( ${#swift_files[@]} > 0 )); then
+            swift format format --in-place "${swift_files[@]}"
+            swift format lint --parallel --strict "${swift_files[@]}"
+          fi
           ./.github/workflows/scripts/validate-formatting.sh
 
       # Clean generated build artificats(from format step) to prevent post run jobs from timing out
@@ -195,7 +206,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
-    timeout-minutes: 35
+    # Two iOS builds: the default one and the reCAPTCHA opt-out one.
+    timeout-minutes: 50
     env:
       FLUTTER_DEPENDENCIES: "cloud_firestore firebase_remote_config cloud_functions firebase_database firebase_auth firebase_storage firebase_analytics firebase_messaging firebase_app_check firebase_in_app_messaging firebase_performance firebase_crashlytics firebase_app_installations firebase_ai"
       PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
@@ -221,6 +233,45 @@ jobs:
         run: |
           dart ./.github/workflows/scripts/generate-dummy-firebase-configs.dart
           dart ./.github/workflows/scripts/swift-integration.dart --platform=ios $FLUTTER_DEPENDENCIES
+      # firebase_app_check's Package.swift adds the reCAPTCHA Enterprise SDK
+      # unless FIREBASE_APP_CHECK_WITHOUT_RECAPTCHA=true. The two checks below
+      # pin both sides of that condition: the default build must embed the SDK
+      # and the opt-out build must build without it and not embed it.
+      - name: 'Check iOS App embeds reCAPTCHA Enterprise by default'
+        run: |
+          app=packages/firebase_core/firebase_core/example/build/ios/iphoneos/Runner.app
+          test -d "$app"
+          found=$(find "$app" -iname '*recaptcha*')
+          if [ -z "$found" ]; then
+            echo "::error::No reCAPTCHA Enterprise SDK in $app; the default Swift Package Manager build should embed it."
+            exit 1
+          fi
+          echo "$found"
+      - name: 'Build iOS App with Swift Package Manager without reCAPTCHA Enterprise'
+        env:
+          FIREBASE_APP_CHECK_WITHOUT_RECAPTCHA: 'true'
+        run: |
+          cd packages/firebase_core/firebase_core/example
+          # Xcode caches the default build's package graph in DerivedData,
+          # which flutter clean keeps, and then fails with a "Missing package
+          # product" error for reCAPTCHA Enterprise. Delete this app's
+          # DerivedData; flutter clean empties build/.
+          flutter clean
+          workspace="$PWD/ios/Runner.xcworkspace"
+          for dir in "$HOME"/Library/Developer/Xcode/DerivedData/Runner-*; do
+            if [ "$(plutil -extract WorkspacePath raw "$dir/info.plist" 2>/dev/null)" = "$workspace" ]; then
+              rm -rf "$dir"
+            fi
+          done
+          flutter build ios --no-codesign
+          app=build/ios/iphoneos/Runner.app
+          test -d "$app"
+          found=$(find "$app" -iname '*recaptcha*')
+          if [ -n "$found" ]; then
+            echo "$found"
+            echo "::error::reCAPTCHA Enterprise SDK is embedded in $app although FIREBASE_APP_CHECK_WITHOUT_RECAPTCHA=true."
+            exit 1
+          fi
 
   swift-integration-macos:
     needs: changes
@@ -277,10 +328,12 @@ jobs:
         run: melos run test:browser --no-select
 
   # Resolves a local Swift package fixture. The rewrite unit test runs in
-  # analyze; this job needs Xcode, and it does not bootstrap Flutter.
-  # `melos run test:spm-sdk-pin` is the same script.
+  # analyze; this job only needs SwiftPM (`swift package resolve`), not Xcode,
+  # and it does not bootstrap Flutter. `melos run test:spm-sdk-pin` is the same
+  # script.
   spm_sdk_pin:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    container: swift:6.4.2@sha256:119ff7d833ea622851b459513333bb4bda5ebb32b7acd05dd05077d5b0383129
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
