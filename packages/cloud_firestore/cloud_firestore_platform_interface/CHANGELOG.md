@@ -1,3 +1,8 @@
+## 8.3.0
+
+ - **FIX**(cloud_firestore,apple): speed up Swift query snapshot encoding ([#18995](https://github.com/firebase/flutterfire/issues/18995)). ([ef580d77](https://github.com/firebase/flutterfire/commit/ef580d770d341e2b77d1c8ee45d0ed630d9a6371))
+ - **FEAT**(firestore): add web pipeline writes and atomic execute ([#18954](https://github.com/firebase/flutterfire/issues/18954)). ([2847e20a](https://github.com/firebase/flutterfire/commit/2847e20a53085baac9e0c4b8c8ac56d22cce9d92))
+
 ## 8.2.0
 
  - **REFACTOR**(firestore,apple): migrate iOS/macOS plugin implementation to Swift ([#18607](https://github.com/firebase/flutterfire/issues/18607)). ([899ff091](https://github.com/firebase/flutterfire/commit/899ff091c3c7fe93668ba6d464042250eb4acb50))

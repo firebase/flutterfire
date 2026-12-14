@@ -7,7 +7,7 @@
 
 import PackageDescription
 
-let libraryVersion = "17.1.0"
+let libraryVersion = "17.2.0"
 
 let package = Package(
   name: "firebase_messaging",

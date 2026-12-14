@@ -1,3 +1,7 @@
+## 0.4.4+11
+
+ - **FIX**(database): generate 0-based childKeys for List values in MethodChannelDataSnapshot. ([#18825](https://github.com/firebase/flutterfire/issues/18825)). ([f683003b](https://github.com/firebase/flutterfire/commit/f683003bbe01d3f514a016c85ad85b8eaf1fb690))
+
 ## 0.4.3+10
 
  - **FEAT**(android): migrate plugins to built-in Kotlin on Flutter 3.44 ([#18922](https://github.com/firebase/flutterfire/issues/18922)). ([1abe0561](https://github.com/firebase/flutterfire/commit/1abe05614d03f22782f597f847c1fc9c8c57f016))

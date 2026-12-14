@@ -7,7 +7,7 @@
 
 import PackageDescription
 
-let libraryVersion = "0.12.2"
+let libraryVersion = "0.12.3"
 
 let package = Package(
   name: "firebase_performance",

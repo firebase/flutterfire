@@ -7,7 +7,7 @@
 
 import PackageDescription
 
-let libraryVersion = "7.1.0"
+let libraryVersion = "7.2.0"
 
 let package = Package(
   name: "firebase_auth",

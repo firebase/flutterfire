@@ -1,3 +1,8 @@
+## 4.3.0
+
+ - **FIX**(core,web): fail initializeApp instead of hanging when an SDK script cannot load ([#18965](https://github.com/firebase/flutterfire/issues/18965)). ([1e500b3a](https://github.com/firebase/flutterfire/commit/1e500b3a39ae92a89cba33f658ceb6fffdeb1fca))
+ - **FEAT**(core): bump Firebase JS SDK to 13.4.0 ([#18986](https://github.com/firebase/flutterfire/issues/18986)). ([b4c634a9](https://github.com/firebase/flutterfire/commit/b4c634a9ea690f68afabdab394e25553b7dd4188))
+
 ## 4.2.0
 
  - **FIX**(core,appcheck,web): start when the browser blocks web storage ([#18946](https://github.com/firebase/flutterfire/issues/18946)). ([229e08e8](https://github.com/firebase/flutterfire/commit/229e08e8f0b197c1eef240db73a716d7f948c2a1))
