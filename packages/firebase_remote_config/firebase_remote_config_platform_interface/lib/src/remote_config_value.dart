@@ -38,6 +38,15 @@ class RemoteConfigValue {
   /// Default value for Bool
   static const bool defaultValueForBool = false;
 
+  static const Set<String> _booleanTruthyValues = {
+    '1',
+    'true',
+    't',
+    'yes',
+    'y',
+    'on',
+  };
+
   List<int>? _value;
 
   /// Indicates at which source this value came from.
@@ -77,12 +86,15 @@ class RemoteConfigValue {
   }
 
   /// Decode value to bool.
+  ///
+  /// Returns `true` for `1`, `true`, `t`, `yes`, `y` and `on` (ignoring case),
+  /// the values the Android and web Firebase SDKs read as `true`. Any other
+  /// value returns `false`.
   bool asBool() {
     final value = _value;
     if (value != null) {
       final String strValue = const Utf8Codec().decode(value);
-      final lowerCase = strValue.toLowerCase();
-      return lowerCase == 'true' || lowerCase == '1';
+      return _booleanTruthyValues.contains(strValue.toLowerCase());
     } else {
       return defaultValueForBool;
     }
