@@ -92,6 +92,30 @@ runs:
         sudo npm i -g "firebase-tools@${FIREBASE_TOOLS_REQUESTED_VERSION}"
         echo "FIREBASE_TOOLS_VERSION=$(firebase --version)" >> $GITHUB_ENV
 
+    - name: Provide unzip for Flutter setup
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        if command -v unzip >/dev/null 2>&1; then
+          exit 0
+        fi
+        to_posix() {
+          if command -v cygpath >/dev/null 2>&1; then
+            cygpath -u "$1"
+          else
+            printf '%s\n' "$1"
+          fi
+        }
+        shim_dir="$(to_posix "$RUNNER_TEMP")/unzip-shim"
+        mkdir -p "$shim_dir"
+        cp "$(to_posix "$GITHUB_ACTION_PATH")/unzip" "$shim_dir/unzip"
+        chmod +x "$shim_dir/unzip"
+        if command -v cygpath >/dev/null 2>&1; then
+          cygpath -w "$shim_dir" >> "$GITHUB_PATH"
+        else
+          echo "$shim_dir" >> "$GITHUB_PATH"
+        fi
+
     - name: Install Flutter
       uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
       with:
