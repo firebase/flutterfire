@@ -36,10 +36,12 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
   private val streamHandlers: MutableMap<String, StreamHandler> = HashMap()
 
   override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+    attachedEngines.add(this)
     initInstance(binding.binaryMessenger)
   }
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+    attachedEngines.remove(this)
     cancelInProgressTasks()
     channel?.setMethodCallHandler(null)
     checkNotNull(messenger)
@@ -523,14 +525,20 @@ class FlutterFirebaseStoragePlugin : FlutterFirebasePlugin, FlutterPlugin, Fireb
   override fun didReinitializeFirebaseCore(): Task<Void> {
     val taskCompletionSource = TaskCompletionSource<Void>()
     cachedThreadPool.execute {
-      cancelInProgressTasks()
+      attachedEngines.reinitialize { engine ->
+        engine.cancelInProgressTasks()
+        engine.removeEventListeners()
+      }
       taskCompletionSource.setResult(null)
-      removeEventListeners()
     }
     return taskCompletionSource.task
   }
 
   companion object {
+    // FlutterFirebasePluginRegistry keeps one plugin per channel name.
+    private val attachedEngines =
+        FlutterFirebaseStorageAttachedEngines<FlutterFirebaseStoragePlugin>()
+
     const val STORAGE_METHOD_CHANNEL_NAME = "plugins.flutter.io/firebase_storage"
     const val STORAGE_TASK_EVENT_NAME = "taskEvent"
     const val DEFAULT_ERROR_CODE = "firebase_storage"
