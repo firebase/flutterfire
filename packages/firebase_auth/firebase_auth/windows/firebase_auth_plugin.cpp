@@ -118,6 +118,13 @@ firebase_auth_windows::FirebaseAuthPlugin::ConvertToEncodableValue(
       return EncodableValue(variant.string_value());
     case firebase::Variant::kTypeMutableString:
       return EncodableValue(variant.mutable_string());
+    case firebase::Variant::kTypeVector: {
+      flutter::EncodableList list;
+      for (const auto& item : variant.vector()) {
+        list.push_back(ConvertToEncodableValue(item));
+      }
+      return EncodableValue(list);
+    }
     case firebase::Variant::kTypeMap:
       return FirebaseAuthPlugin::ConvertToEncodableMap(variant.map());
     case firebase::Variant::kTypeStaticBlob:
@@ -966,22 +973,47 @@ void FirebaseAuthPlugin::Delete(
   });
 }
 
+InternalIdTokenResult FirebaseAuthPlugin::ParseIdTokenResult(
+    const firebase::auth::IdTokenResult& id_token_result) {
+  InternalIdTokenResult result;
+  result.set_token(id_token_result.token);
+  result.set_claims(ConvertToEncodableMap(id_token_result.claims));
+  if (id_token_result.auth_timestamp > 0) {
+    result.set_auth_timestamp(
+        static_cast<int64_t>(id_token_result.auth_timestamp) * 1000);
+  }
+  if (id_token_result.issued_at_timestamp > 0) {
+    result.set_issued_at_timestamp(
+        static_cast<int64_t>(id_token_result.issued_at_timestamp) * 1000);
+  }
+  if (id_token_result.expiration_timestamp > 0) {
+    result.set_expiration_timestamp(
+        static_cast<int64_t>(id_token_result.expiration_timestamp) * 1000);
+  }
+  if (!id_token_result.sign_in_provider.empty()) {
+    result.set_sign_in_provider(id_token_result.sign_in_provider);
+  }
+  if (!id_token_result.sign_in_second_factor.empty()) {
+    result.set_sign_in_second_factor(id_token_result.sign_in_second_factor);
+  }
+  return result;
+}
+
 void FirebaseAuthPlugin::GetIdToken(
     const AuthPigeonFirebaseApp& app, bool force_refresh,
     std::function<void(ErrorOr<InternalIdTokenResult> reply)> result) {
   firebase::auth::Auth* firebaseAuth = GetAuthFromPigeon(app);
   firebase::auth::User user = firebaseAuth->current_user();
 
-  firebase::Future<std::string> future = user.GetToken(force_refresh);
+  firebase::Future<firebase::auth::IdTokenResult> future =
+      user.GetIdTokenResult(force_refresh);
 
   future.OnCompletion(
-      [result](const firebase::Future<std::string>& completed_future) {
+      [result](const firebase::Future<firebase::auth::IdTokenResult>&
+                   completed_future) {
         // We are probably in a different thread right now.
         if (completed_future.error() == 0) {
-          InternalIdTokenResult token_result;
-          std::string_view sv(*completed_future.result());
-          token_result.set_token(sv);
-          result(token_result);
+          result(ParseIdTokenResult(*completed_future.result()));
         } else {
           result(FirebaseAuthPlugin::ParseError(completed_future));
         }
