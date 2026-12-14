@@ -176,21 +176,18 @@ final class ChatSession {
             generationConfig: _generationConfig,
           );
 
-          final turnChunks = <GenerateContentResponse>[];
+          final turnContent = <Content>[];
           await for (final response in responses) {
-            turnChunks.add(response);
+            if (response.candidates case [final candidate, ...]) {
+              turnContent.add(candidate.content);
+            }
             controller.add(response);
           }
-          if (turnChunks.isEmpty) break;
-          final aggregatedContent = historyAggregate(
-            turnChunks.map((r) {
-              final content = r.candidates.firstOrNull?.content;
-              if (content == null) {
-                throw Exception('No content in response candidate');
-              }
-              return content;
-            }).toList(),
-          );
+          // Chunks without a candidate, such as a blocked prompt or a chunk
+          // that only carries usage metadata, are not recorded in the
+          // history. If no chunk had one, the message is not recorded either.
+          if (turnContent.isEmpty) return;
+          final aggregatedContent = historyAggregate(turnContent);
 
           final functionCalls = aggregatedContent.parts
               .whereType<FunctionCall>()
