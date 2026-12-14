@@ -13,10 +13,16 @@ import 'package:cloud_firestore_web/cloud_firestore_web.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  JSObject? persistentCacheSettings;
+
   setUpAll(() {
     // Minimal stand-in for the Firestore JS SDK, which unit tests do not load.
     final firestoreSdk = JSObject();
     firestoreSdk['memoryLocalCache'] = ((JSAny? settings) => JSObject()).toJS;
+    firestoreSdk['persistentLocalCache'] = ((JSObject settings) {
+      persistentCacheSettings = settings;
+      return JSObject();
+    }).toJS;
     globalContext['firebase_firestore'] = firestoreSdk;
   });
 
@@ -37,6 +43,28 @@ void main() {
     expect(
       firestore.settings.webExperimentalLongPollingOptions,
       longPollingOptions,
+    );
+  });
+
+  test('settings omits cacheSizeBytes when it is not set', () {
+    final firestore = FirebaseFirestoreWeb();
+
+    firestore.settings = const Settings(persistenceEnabled: true);
+
+    expect(persistentCacheSettings!.has('cacheSizeBytes'), isFalse);
+  });
+
+  test('settings passes cacheSizeBytes when it is set', () {
+    final firestore = FirebaseFirestoreWeb();
+
+    firestore.settings = const Settings(
+      persistenceEnabled: true,
+      cacheSizeBytes: 50000000,
+    );
+
+    expect(
+      (persistentCacheSettings!['cacheSizeBytes'] as JSNumber?)?.toDartInt,
+      50000000,
     );
   });
 }
