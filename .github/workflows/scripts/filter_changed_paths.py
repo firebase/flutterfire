@@ -4,6 +4,8 @@
 # BSD-style license that can be found in the LICENSE file.
 """Evaluates dorny/paths-filter-style glob rules using git diff (stdlib only)."""
 
+from __future__ import annotations
+
 import os
 import re
 import subprocess

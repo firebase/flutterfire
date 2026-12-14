@@ -136,4 +136,14 @@ jobs:
         id: filter-git
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: python3 .github/workflows/scripts/filter_changed_paths.py
+        run: |
+          set -euo pipefail
+          if ! command -v python3 >/dev/null 2>&1; then
+            SUDO=""
+            if [ "$(id -u)" -ne 0 ]; then
+              SUDO="sudo"
+            fi
+            $SUDO apt-get update -qq
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3
+          fi
+          python3 .github/workflows/scripts/filter_changed_paths.py

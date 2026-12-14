@@ -14,11 +14,15 @@ runs:
         set -euo pipefail
         if command -v google-chrome >/dev/null 2>&1 \
            && [ -n "${CHROMEWEBDRIVER:-}" ] \
+           && [ -f "${CHROMEWEBDRIVER}/chromedriver" ] \
            && [ -x "${CHROMEWEBDRIVER}/chromedriver" ]; then
-          CHROME_BIN="${CHROME_EXECUTABLE:-$(command -v google-chrome)}"
+          CHROME_BIN="$(command -v google-chrome)"
+          if [ -n "${CHROME_EXECUTABLE:-}" ] && [ -f "$CHROME_EXECUTABLE" ] && [ -x "$CHROME_EXECUTABLE" ]; then
+            CHROME_BIN="$CHROME_EXECUTABLE"
+          fi
           echo "$CHROMEWEBDRIVER" >> "$GITHUB_PATH"
           echo "CHROME_EXECUTABLE=${CHROME_BIN}" >> "$GITHUB_ENV"
-          google-chrome --version
+          "$CHROME_BIN" --version
           "$CHROMEWEBDRIVER/chromedriver" --version
           echo "preinstalled=true" >> "$GITHUB_OUTPUT"
         else
@@ -49,6 +53,8 @@ runs:
       if: steps.check.outputs.preinstalled != 'true'
       name: Resolve latest Stable Chrome for Testing
       shell: bash
+      env:
+        RUNNER_ARCH_VAL: ${{ runner.arch }}
       run: |
         set -euo pipefail
         MANIFEST="${RUNNER_TEMP:-/tmp}/cft_versions.json"
@@ -57,6 +63,14 @@ runs:
           "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json"
         MANIFEST="$MANIFEST" python3 - <<'PY' >> "$GITHUB_OUTPUT"
         import json, os, sys
+
+        runner_arch = os.environ["RUNNER_ARCH_VAL"].strip().upper()
+        if runner_arch == "X64":
+            cft_platform = "linux64"
+        elif runner_arch == "ARM64":
+            cft_platform = "linux-arm64"
+        else:
+            sys.exit(f"Unsupported Linux runner architecture for Chrome for Testing: {runner_arch!r}")
 
         with open(os.environ["MANIFEST"], encoding="utf-8") as f:
             data = json.load(f)
@@ -67,13 +81,14 @@ runs:
 
         def pick(kind):
             for entry in downloads.get(kind, []):
-                if entry.get("platform") == "linux64":
+                if entry.get("platform") == cft_platform:
                     return entry["url"]
-            sys.exit(f"Missing linux64 download for {kind} in Chrome for Testing {version}")
+            sys.exit(f"Missing {cft_platform} download for {kind} in Chrome for Testing {version}")
 
         tool_cache = os.environ.get("RUNNER_TOOL_CACHE") or os.path.expanduser("~/.chrome-for-testing")
-        install_dir = os.path.join(tool_cache, "chrome-for-testing", version)
+        install_dir = os.path.join(tool_cache, "chrome-for-testing", f"{version}-{cft_platform}")
         print(f"version={version}")
+        print(f"platform={cft_platform}")
         print(f"chrome-url={pick('chrome')}")
         print(f"chromedriver-url={pick('chromedriver')}")
         print(f"install-dir={install_dir}")
@@ -87,7 +102,7 @@ runs:
       continue-on-error: true
       with:
         path: ${{ steps.resolve.outputs.install-dir }}
-        key: chrome-for-testing-linux64-${{ steps.resolve.outputs.version }}
+        key: chrome-for-testing-${{ steps.resolve.outputs.platform }}-${{ steps.resolve.outputs.version }}
 
     - name: Install Chromium shared libraries
       if: steps.check.outputs.preinstalled != 'true'
@@ -141,19 +156,20 @@ runs:
         CHROME_URL: ${{ steps.resolve.outputs.chrome-url }}
         DRIVER_URL: ${{ steps.resolve.outputs.chromedriver-url }}
         INSTALL_DIR: ${{ steps.resolve.outputs.install-dir }}
+        CFT_PLATFORM: ${{ steps.resolve.outputs.platform }}
       run: |
         set -euo pipefail
         rm -rf "$INSTALL_DIR"
         mkdir -p "$INSTALL_DIR"
-        CHROME_ZIP="${RUNNER_TEMP:-/tmp}/chrome-linux64.zip"
-        DRIVER_ZIP="${RUNNER_TEMP:-/tmp}/chromedriver-linux64.zip"
+        CHROME_ZIP="${RUNNER_TEMP:-/tmp}/chrome-${CFT_PLATFORM}.zip"
+        DRIVER_ZIP="${RUNNER_TEMP:-/tmp}/chromedriver-${CFT_PLATFORM}.zip"
         curl -fsSL --retry 3 --retry-delay 2 -o "$CHROME_ZIP" "$CHROME_URL"
         curl -fsSL --retry 3 --retry-delay 2 -o "$DRIVER_ZIP" "$DRIVER_URL"
         unzip -q -o "$CHROME_ZIP" -d "$INSTALL_DIR"
         unzip -q -o "$DRIVER_ZIP" -d "$INSTALL_DIR"
         rm -f "$CHROME_ZIP" "$DRIVER_ZIP"
-        ln -sf "${INSTALL_DIR}/chrome-linux64/chrome" "${INSTALL_DIR}/chrome-linux64/google-chrome"
-        chmod +x "${INSTALL_DIR}/chrome-linux64/chrome" "${INSTALL_DIR}/chromedriver-linux64/chromedriver"
+        ln -sf "${INSTALL_DIR}/chrome-${CFT_PLATFORM}/chrome" "${INSTALL_DIR}/chrome-${CFT_PLATFORM}/google-chrome"
+        chmod +x "${INSTALL_DIR}/chrome-${CFT_PLATFORM}/chrome" "${INSTALL_DIR}/chromedriver-${CFT_PLATFORM}/chromedriver"
 
     - name: Save Chrome for Testing cache
       if: steps.check.outputs.preinstalled != 'true' && steps.restore-chrome.outputs.cache-hit != 'true'
@@ -161,17 +177,18 @@ runs:
       continue-on-error: true
       with:
         path: ${{ steps.resolve.outputs.install-dir }}
-        key: chrome-for-testing-linux64-${{ steps.resolve.outputs.version }}
+        key: chrome-for-testing-${{ steps.resolve.outputs.platform }}-${{ steps.resolve.outputs.version }}
 
     - name: Export Chrome and chromedriver paths
       if: steps.check.outputs.preinstalled != 'true'
       shell: bash
       env:
         INSTALL_DIR: ${{ steps.resolve.outputs.install-dir }}
+        CFT_PLATFORM: ${{ steps.resolve.outputs.platform }}
       run: |
         set -euo pipefail
-        CHROME_DIR="${INSTALL_DIR}/chrome-linux64"
-        DRIVER_DIR="${INSTALL_DIR}/chromedriver-linux64"
+        CHROME_DIR="${INSTALL_DIR}/chrome-${CFT_PLATFORM}"
+        DRIVER_DIR="${INSTALL_DIR}/chromedriver-${CFT_PLATFORM}"
         ln -sf "${CHROME_DIR}/chrome" "${CHROME_DIR}/google-chrome"
         {
           echo "$CHROME_DIR"
