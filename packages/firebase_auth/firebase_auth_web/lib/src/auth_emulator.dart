@@ -13,7 +13,17 @@ bool isAuthEmulatorDebugHost(String hostname) {
 }
 
 /// Origin string passed to the JS SDK `connectAuthEmulator`.
-String authEmulatorOrigin(String host, int port) => 'http://$host:$port';
+///
+/// A [host] that starts with `http://` or `https://` keeps that scheme, so an
+/// emulator behind an HTTPS proxy can be used from an HTTPS page without mixed
+/// content. Any other host gets `http://`.
+String authEmulatorOrigin(String host, int port) {
+  final uri = Uri.tryParse(host);
+  if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+    return '${uri.scheme}://${uri.host}:$port';
+  }
+  return 'http://$host:$port';
+}
 
 /// Storage key for a persisted emulator origin, per Firebase app.
 String authEmulatorOriginStorageKey(String appName) =>

@@ -7,6 +7,26 @@ import 'package:firebase_auth_web/src/auth_emulator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  group('authEmulatorOrigin', () {
+    test('uses http for a bare host', () {
+      expect(authEmulatorOrigin('localhost', 9099), 'http://localhost:9099');
+    });
+
+    test('keeps an explicit https scheme', () {
+      expect(
+        authEmulatorOrigin('https://preview.example.test', 443),
+        'https://preview.example.test:443',
+      );
+    });
+
+    test('keeps an explicit http scheme', () {
+      expect(
+        authEmulatorOrigin('http://localhost', 8080),
+        'http://localhost:8080',
+      );
+    });
+  });
+
   group('shouldSkipConnectAuthEmulator', () {
     test('does not skip when this Auth instance is not on the emulator', () {
       expect(
