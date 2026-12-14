@@ -204,7 +204,8 @@ jobs:
         working-directory: ./.github/workflows/scripts
         env:
           FLUTTER_DRIVE_TARGET: './${{ inputs.test-target }}'
-          FLUTTER_DRIVE_DRIVER: './test_driver/integration_test.dart'
+          # One driver for every web e2e suite; it lives with the smoke app.
+          FLUTTER_DRIVE_DRIVER: '${{ github.workspace }}/tests/test_driver/integration_test.dart'
           FLUTTER_DRIVE_EXTRA_ARGS: ${{ inputs.wasm && '--wasm --dart-define=CI=true' || '--dart-define=CI=true' }}
           # Empty falls back to the retry script's own defaults (180s, 4 attempts).
           FLUTTER_DRIVE_TIMEOUT_SECONDS: ${{ inputs.drive-timeout }}
@@ -218,7 +219,7 @@ jobs:
         timeout-minutes: 20
         env:
           FLUTTER_DRIVE_TARGET: './${{ inputs.test-target }}'
-          FLUTTER_DRIVE_DRIVER: './test_driver/integration_test.dart'
+          FLUTTER_DRIVE_DRIVER: '${{ github.workspace }}/tests/test_driver/integration_test.dart'
           FLUTTER_DRIVE_EXTRA_ARGS: ${{ inputs.wasm && '--wasm --dart-define=CI=true' || '--dart-define=CI=true' }}
           # Empty falls back to the retry script's own defaults (180s, 4 attempts).
           FLUTTER_DRIVE_TIMEOUT_SECONDS: ${{ inputs.drive-timeout }}
