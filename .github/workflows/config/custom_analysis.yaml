@@ -40,6 +40,7 @@
 - firebase_remote_config
 - firebase_remote_config/firebase_remote_config_platform_interface
 - firebase_remote_config/firebase_remote_config_web
+- firebase_sql
 - firebase_storage
 - firebase_storage/firebase_storage_platform_interface
 - firebase_storage/firebase_storage_web

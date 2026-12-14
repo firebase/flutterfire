@@ -1,0 +1,7 @@
+# PostgREST integration tests require a running local PostgREST container
+# (see docker/firebasesql_flutter_pg/README.md). Skip them by default so
+# `flutter test` / `melos run test` passes without Docker; run them explicitly
+# with `flutter test --run-skipped test/postgrest`.
+tags:
+  postgrest:
+    skip: 'Requires a local PostgREST container (run with --run-skipped test/postgrest)'

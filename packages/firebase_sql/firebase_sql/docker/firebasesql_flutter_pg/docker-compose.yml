@@ -1,0 +1,73 @@
+services:
+  postgres:
+    # https://hub.docker.com/layers/imresamu/postgis/18-3.6-bookworm/images/sha256-b1f867d4ec0c8f9360419154427af7fbc377876cf0f15182f48a0fd0dd4dbc76
+    image: docker.io/imresamu/postgis@sha256:b69c48439e08c05127d47ae6ad8a2bb41934ff0161773089759f2f15fb8207d7
+    environment:
+      - POSTGRES_HOST_AUTH_METHOD=trust
+      - POSTGRES_DB=dbwnnavag3jg
+    ports:
+      - "127.0.0.1:12800:5432"
+    volumes:
+      - firebasesql_flutter_pgdata:/var/lib/postgresql/18/docker
+      - ./postgres_init.sql:/docker-entrypoint-initdb.d/postgres_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      start_period: 10s
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  pgadmin:
+    # https://hub.docker.com/layers/dpage/pgadmin4/9.19/images/sha256-9e31f8ca6d3d2695bd22f894cfd1f46b1e413f51d44bd516127362e1cd75e9f4
+    image: docker.io/dpage/pgadmin4@sha256:3591b3d02910dcd817dec6fcaa681c278ba6966945283dd0ea0042731c330c83
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=${PGADMIN_DEFAULT_EMAIL:-admin@example.com}
+      - PGADMIN_DEFAULT_PASSWORD=${PGADMIN_DEFAULT_PASSWORD:-hyh5tttjj5}
+    ports:
+      - "127.0.0.1:12801:80"
+    volumes:
+      - ./servers.json:/pgadmin4/servers.json:ro
+      - firebasesql_flutter_pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost/misc/ping || exit 1"]
+      start_period: 15s
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgrest:
+    # https://hub.docker.com/layers/postgrest/postgrest/v14.18/images/sha256-c847127074bd26e1b8d3f7c0e6e01e5346f4b85dd34f5d699fd230af960827c0
+    image: docker.io/postgrest/postgrest@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf
+    ports:
+      - "127.0.0.1:12802:3000"
+    environment:
+      PGRST_DB_URI: postgres://postgres@postgres:5432/dbwnnavag3jg
+      PGRST_DB_SCHEMAS: "public, personal"
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_PLAN_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  swagger-ui:
+    # https://hub.docker.com/layers/swaggerapi/swagger-ui/v5.34.1/images/sha256-95b2555796efa9171c00a281c096499d28261adc24e80856fc11571276251b9c
+    image: docker.io/swaggerapi/swagger-ui@sha256:59ee9021a8884437c7fd8aae79e0a46ee6b6dd3afd7f24a587c4501585fde53b
+    ports:
+      - "127.0.0.1:12803:8080"
+    environment:
+      API_URL: http://localhost:5501/
+    depends_on:
+      - postgrest
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://127.0.0.1:8080/ || exit 1"]
+      start_period: 5s
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  firebasesql_flutter_pgdata:
+  firebasesql_flutter_pgadmin_data:
