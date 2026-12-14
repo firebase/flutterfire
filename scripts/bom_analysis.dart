@@ -6,7 +6,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cli_util/cli_logging.dart' as logging;
 import 'package:glob/glob.dart';
 import 'package:melos/melos.dart' as melos;
 import 'package:pub_semver/pub_semver.dart' as melos;
@@ -33,7 +32,7 @@ Future<melos.MelosWorkspace> getMelosWorkspace() async {
   );
   final workspace = await melos.MelosWorkspace.fromConfig(
     await melos.MelosWorkspaceConfig.fromWorkspaceRoot(Directory.current),
-    logger: melos.MelosLogger(logging.Logger.standard()),
+    logger: melos.MelosLogger(melos.Logger.standard()),
     packageFilters: packageFilters,
   );
 
