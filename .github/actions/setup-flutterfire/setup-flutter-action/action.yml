@@ -1,0 +1,52 @@
+name: 'Setup Flutter (hosted action)'
+description: >-
+  Isolated wrapper around subosito/flutter-action used on default hosted runners
+  so self-hosted Linux runners only prepare the self-hosted installer.
+
+inputs:
+  channel:
+    description: 'Flutter channel passed to subosito/flutter-action.'
+    required: false
+    default: 'stable'
+  flutter-version:
+    description: 'Pinned Flutter version. Empty means latest on the channel.'
+    required: false
+    default: ''
+  retry:
+    description: "Set to 'true' to retry Flutter setup once on failure."
+    required: false
+    default: 'false'
+
+runs:
+  using: 'composite'
+  steps:
+    - id: setup-flutter
+      if: inputs.retry == 'true'
+      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      continue-on-error: true
+      with:
+        channel: ${{ inputs.channel }}
+        flutter-version: ${{ inputs.flutter-version }}
+        cache: true
+        cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
+        pub-cache-key: "flutter-pub-:os:-:channel:-:version:-:arch:-:hash:"
+
+    - name: Retry Flutter setup
+      if: inputs.retry == 'true' && steps.setup-flutter.outcome == 'failure'
+      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      with:
+        channel: ${{ inputs.channel }}
+        flutter-version: ${{ inputs.flutter-version }}
+        cache: true
+        cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
+        pub-cache-key: "flutter-pub-:os:-:channel:-:version:-:arch:-:hash:"
+
+    - name: Install Flutter
+      if: inputs.retry != 'true'
+      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      with:
+        channel: ${{ inputs.channel }}
+        flutter-version: ${{ inputs.flutter-version }}
+        cache: true
+        cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
+        pub-cache-key: "flutter-pub-:os:-:channel:-:version:-:arch:-:hash:"

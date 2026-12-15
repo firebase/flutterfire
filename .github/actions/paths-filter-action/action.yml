@@ -1,0 +1,34 @@
+name: 'Paths Filter (hosted action)'
+description: >-
+  Isolated wrapper around dorny/paths-filter used on default hosted runners so
+  self-hosted Linux runners use the local git-diff filter instead.
+
+inputs:
+  filters:
+    description: 'YAML filter definition forwarded to dorny/paths-filter.'
+    required: true
+
+outputs:
+  android:
+    description: 'true when the android filter matched.'
+    value: ${{ steps.filter.outputs.android }}
+  ios:
+    description: 'true when the ios filter matched.'
+    value: ${{ steps.filter.outputs.ios }}
+  macos:
+    description: 'true when the macos filter matched.'
+    value: ${{ steps.filter.outputs.macos }}
+  web:
+    description: 'true when the web filter matched.'
+    value: ${{ steps.filter.outputs.web }}
+  windows:
+    description: 'true when the windows filter matched.'
+    value: ${{ steps.filter.outputs.windows }}
+
+runs:
+  using: 'composite'
+  steps:
+    - id: filter
+      uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+      with:
+        filters: ${{ inputs.filters }}
