@@ -48,6 +48,10 @@ class _Overridden implements FirebaseService {}
 
 class _Disposable implements FirebaseService {}
 
+class _LooksUpOnDispose implements FirebaseService {}
+
+class _LookedUpOnDispose implements FirebaseService {}
+
 class _PerApp implements FirebaseService {}
 
 class _Unknown implements FirebaseService {}
@@ -142,6 +146,26 @@ void main() {
       await deleted.delete();
 
       expect(disposed, same(service));
+    });
+
+    test('delete completes when a dispose callback looks up a service that '
+        'has not been created yet', () async {
+      final deleted = await Firebase.initializeApp(
+        name: 'services-lookup-on-dispose',
+        options: _options,
+      );
+      registerFirebaseServiceFactory<_LookedUpOnDispose>(
+        (_) => _LookedUpOnDispose(),
+      );
+      registerFirebaseServiceFactory<_LooksUpOnDispose>(
+        (_) => _LooksUpOnDispose(),
+        dispose: (_) async {
+          deleted.getService<_LookedUpOnDispose>();
+        },
+      );
+      deleted.getService<_LooksUpOnDispose>();
+
+      await expectLater(deleted.delete(), completes);
     });
 
     test('token providers are services', () {

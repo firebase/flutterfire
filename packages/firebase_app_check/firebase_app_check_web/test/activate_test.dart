@@ -5,6 +5,7 @@
 @TestOn('chrome')
 library;
 
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -14,10 +15,17 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/test.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Stands in for the parts of the Firebase JS SDK that `activate` and
-/// `getToken` reach, recording every `initializeAppCheck` call.
+/// Stands in for the parts of the Firebase JS SDK that `activate`, `getToken`
+/// and `onTokenChange` reach. It records every `initializeAppCheck` call and
+/// keeps the token listeners of each app, so that a test can count them and
+/// send them a token.
 const _fakeJsSdk = '''
 globalThis.__initializeAppCheckCalls = [];
+globalThis.__tokenListeners = {};
+globalThis.__tokenListenerCount = (name) =>
+  (globalThis.__tokenListeners[name] || []).length;
+globalThis.__emitToken = (name, token) =>
+  (globalThis.__tokenListeners[name] || []).forEach((next) => next({ token }));
 globalThis.firebase_core = { getApp: (name) => ({ name }) };
 globalThis.firebase_app_check = {
   initializeAppCheck: (app, options) => {
@@ -26,7 +34,14 @@ globalThis.firebase_app_check = {
   },
   getToken: (appCheck) =>
     Promise.resolve({ token: 'token for ' + appCheck.app.name }),
-  onTokenChanged: () => () => {},
+  onTokenChanged: (appCheck, next) => {
+    const name = appCheck.app.name;
+    const listeners =
+      globalThis.__tokenListeners[name] ||
+      (globalThis.__tokenListeners[name] = []);
+    listeners.push(next);
+    return () => listeners.splice(listeners.indexOf(next), 1);
+  },
   ReCaptchaV3Provider: function (siteKey) { this.siteKey = siteKey; },
   ReCaptchaEnterpriseProvider: function (siteKey) { this.siteKey = siteKey; },
 };
@@ -37,6 +52,16 @@ List<String> get _initializeAppCheckCalls => globalContext
     .toDart
     .map((name) => name.toDart)
     .toList();
+
+/// The number of JS token listeners attached for the app named [appName].
+int _tokenListenerCount(String appName) => globalContext
+    .callMethod<JSNumber>('__tokenListenerCount'.toJS, appName.toJS)
+    .toDartInt;
+
+/// Sends [token] to the JS token listeners of the app named [appName].
+void _emitToken(String appName, String token) {
+  globalContext.callMethod('__emitToken'.toJS, appName.toJS, token.toJS);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,6 +76,9 @@ void main() {
       'firebase_core',
       'firebase_app_check',
       '__initializeAppCheckCalls',
+      '__tokenListeners',
+      '__tokenListenerCount',
+      '__emitToken',
     ]) {
       globalContext.delete(name.toJS);
     }
@@ -119,6 +147,44 @@ void main() {
         await FirebaseAppCheckWeb(app: other).getToken(false),
         'token for ${other.name}',
       );
+    });
+  });
+
+  group('$FirebaseAppCheckWeb.onTokenChange', () {
+    test('throws on every read before activation, and emits after '
+        'activation', () async {
+      final app = await newApp();
+      final appCheck = FirebaseAppCheckWeb(app: app);
+
+      expect(() => appCheck.onTokenChange, throwsException);
+      expect(() => appCheck.onTokenChange, throwsException);
+
+      await appCheck.activate(providerWeb: ReCaptchaV3Provider('site-key'));
+      final next = appCheck.onTokenChange.first;
+      _emitToken(app.name, 'token');
+
+      expect(await next, 'token');
+    });
+
+    test('dispose ends the stream and removes the JS listener, and a later '
+        'activation starts a new stream', () async {
+      final app = await newApp();
+      final appCheck = FirebaseAppCheckWeb(app: app);
+      await appCheck.activate(providerWeb: ReCaptchaV3Provider('site-key'));
+      final done = Completer<void>();
+      appCheck.onTokenChange.listen(null, onDone: done.complete);
+      expect(_tokenListenerCount(app.name), 1);
+
+      await appCheck.dispose();
+      await done.future;
+
+      expect(_tokenListenerCount(app.name), 0);
+
+      await appCheck.activate(providerWeb: ReCaptchaV3Provider('site-key'));
+      final next = appCheck.onTokenChange.first;
+      _emitToken(app.name, 'new token');
+
+      expect(await next, 'new token');
     });
   });
 }

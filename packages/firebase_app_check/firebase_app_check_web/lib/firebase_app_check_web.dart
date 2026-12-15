@@ -145,7 +145,11 @@ class FirebaseAppCheckWeb extends FirebaseAppCheckPlatform {
 
   @override
   Future<void> dispose() async {
-    _webAppChecks.remove(app.name);
+    final webAppCheck = _webAppChecks.remove(app.name);
+    // Ends the app's token stream and removes the JS listener behind it.
+    final tokenChanges = _tokenChangesListeners.remove(app.name);
+    unawaited(webAppCheck?.idTokenChangedController?.close());
+    unawaited(tokenChanges?.close());
   }
 
   @override
@@ -200,29 +204,41 @@ class FirebaseAppCheckWeb extends FirebaseAppCheckPlatform {
   }
 
   void _initialiseStreamController() {
-    if (_tokenChangesListeners[app.name] == null) {
-      _tokenChangesListeners[app.name] = StreamController<String?>.broadcast(
-        onCancel: () {
-          _tokenChangesListeners[app.name]!.close();
-          _tokenChangesListeners.remove(app.name);
-          _delegate!.idTokenChangedController?.close();
-        },
-      );
-      _delegate!
-          .onTokenChanged(app.name)
-          .listen(
-            (event) {
-              _tokenChangesListeners[app.name]!.add(event.token.toDart);
-            },
-            // Forward JS SDK errors (e.g. network failures during background
-            // token refresh) to the broadcast controller instead of letting them
-            // surface as unhandled zone errors. If nobody is listening on the
-            // broadcast stream the error is silently dropped.
-            onError: (Object error) {
-              _tokenChangesListeners[app.name]?.addError(error);
-            },
-          );
+    if (_tokenChangesListeners[app.name] != null) {
+      return;
     }
+    // Read first, so that nothing is kept when the app has not activated App
+    // Check.
+    final webAppCheck = _delegate!;
+    late final StreamController<String?> tokenChanges;
+    tokenChanges = StreamController<String?>.broadcast(
+      onCancel: () {
+        tokenChanges.close();
+        if (_tokenChangesListeners[app.name] == tokenChanges) {
+          _tokenChangesListeners.remove(app.name);
+        }
+        webAppCheck.idTokenChangedController?.close();
+      },
+    );
+    webAppCheck
+        .onTokenChanged(app.name)
+        .listen(
+          (event) {
+            if (!tokenChanges.isClosed) {
+              tokenChanges.add(event.token.toDart);
+            }
+          },
+          // Forward JS SDK errors (e.g. network failures during background
+          // token refresh) to the broadcast controller instead of letting them
+          // surface as unhandled zone errors. If nobody is listening on the
+          // broadcast stream the error is silently dropped.
+          onError: (Object error) {
+            if (!tokenChanges.isClosed) {
+              tokenChanges.addError(error);
+            }
+          },
+        );
+    _tokenChangesListeners[app.name] = tokenChanges;
   }
 
   @override

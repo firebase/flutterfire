@@ -29,8 +29,10 @@ class FirebaseApp {
   Future<void> delete() async {
     final registry = _registries[name];
     if (registry != null) {
+      // A copy, because a dispose callback can look up a service that is
+      // created on demand, which adds to the registry.
       await Future.wait(
-        registry.values.map((service) {
+        registry.values.toList().map((service) {
           return service.dispose().catchError((_) {});
         }),
       );
