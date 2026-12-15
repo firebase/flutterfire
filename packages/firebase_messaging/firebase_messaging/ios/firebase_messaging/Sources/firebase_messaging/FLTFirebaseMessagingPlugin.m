@@ -1107,8 +1107,8 @@ static const NSInteger kFLTFirebaseMessagingChannelBufferSize = 64;
 
 - (void)messagingGetCachedToken:(id)arguments
            withMethodCallResult:(FLTFirebaseMethodCallResult *)result {
-  // The token the SDK already holds. Unlike tokenWithCompletion: this never
-  // registers one, which is how the native Functions SDK reads it.
+  // The token the SDK already holds, or nil. Unlike tokenWithCompletion:, this
+  // does not wait for a token to be fetched.
   NSString *token = [FIRMessaging messaging].FCMToken;
   result.success(@{@"token" : token ?: [NSNull null]});
 }

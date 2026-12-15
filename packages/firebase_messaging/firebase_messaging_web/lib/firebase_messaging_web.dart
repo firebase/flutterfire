@@ -59,7 +59,7 @@ class FirebaseMessagingWeb extends FirebaseMessagingPlatform {
 
     FirebaseCoreWeb.registerService('messaging');
     FirebaseMessagingPlatform.instance = FirebaseMessagingWeb();
-    // Other Firebase packages get the FCM token from here.
+    // Makes the FCM token available to other Firebase packages.
     registerFirebaseServiceFactory<MessagingTokenProvider>(
       FirebaseMessagingWebTokenProvider.new,
     );
@@ -167,10 +167,9 @@ class FirebaseMessagingWeb extends FirebaseMessagingPlatform {
 
   @override
   Future<String?> getCachedToken() async {
-    // Asking Messaging for a token prompts for permission while it is
-    // undecided, so only ask once it is granted, as the JS Functions SDK does.
-    // Messaging then returns the stored token, creating one only when there
-    // is none.
+    // Only request a token when notification permission is already granted.
+    // The JS SDK would otherwise prompt for permission while it is undecided.
+    // With permission granted, it returns the stored token or creates one.
     if (!globalContext.has('Notification') ||
         web.Notification.permission != 'granted') {
       return null;
@@ -186,7 +185,7 @@ class FirebaseMessagingWeb extends FirebaseMessagingPlatform {
     try {
       return await _delegate.getToken();
     } catch (_) {
-      // The JS Functions SDK sends no token when Messaging can't produce one.
+      // A failed read is reported as no token.
       return null;
     }
   }

@@ -58,7 +58,7 @@ public class FlutterFirebaseMessagingPlugin
 
   private static final String TAG = "FLTFireMsgPlugin";
 
-  /** Manifest meta-data of apps that send to the installation ID; native Functions reads it too. */
+  /** Manifest meta-data key that makes the app register with the installation ID. */
   @VisibleForTesting
   static final String INSTALLATION_ID_ENABLED_KEY = "firebase_messaging_installation_id_enabled";
 
@@ -214,12 +214,11 @@ public class FlutterFirebaseMessagingPlugin
   }
 
   private Task<Map<String, Object>> getCachedToken() {
-    // An app that sends to the installation ID must not get a legacy token: fetching one creates a
-    // second registration and FCM rejects sends to the installation ID, so native Functions sends
-    // no token for such apps. Otherwise the Messaging SDK has no public read that returns only a
-    // stored token: getToken(), which this plugin awaits, waits for a registration when nothing is
-    // stored. The Instance ID read native Functions uses is different: it returns the stored token
-    // or null at once and only starts a background sync. Neither asks for notification permission.
+    // An app that registers with the installation ID must not get a legacy token: fetching one
+    // creates a second registration, and FCM then rejects sends to the installation ID.
+    // Otherwise this is getToken(). The Messaging SDK has no public read that returns only a
+    // stored token, so the call waits for a registration when none is stored. It never asks for
+    // notification permission.
     if (installationIdEnabled(ContextHolder.getApplicationContext())) {
       Map<String, Object> noToken = new HashMap<>();
       noToken.put("token", null);

@@ -13,25 +13,22 @@ import 'package:firebase_core_web/firebase_core_web_interop.dart'
 import 'interop/auth.dart' as auth_interop;
 import 'utils/web_utils.dart';
 
-/// Hands out the ID token and uid of the user signed in to the JS Auth
-/// instance of [app].
+/// The [AuthTokenProvider] for web, backed by the app's JS Auth instance.
 ///
-/// `FirebaseAuthWeb.registerWith` registers it as the app's
-/// [AuthTokenProvider]. Resolved per app through
-/// `app.getService<AuthTokenProvider>()`; not for app code.
+/// Registered by `FirebaseAuthWeb.registerWith`.
 class FirebaseAuthWebTokenProvider implements AuthTokenProvider {
   /// Creates the provider for [app].
   FirebaseAuthWebTokenProvider(this.app);
 
-  /// The app whose Auth instance supplies the token.
+  /// The app whose JS Auth instance supplies the token.
   final FirebaseApp app;
 
   // Numbers the change-stream listeners, so each has its own key for the
   // hot-restart cleanup in [onIdTokenChange].
   static int _changeListeners = 0;
 
-  // The JS Auth instance exists since Firebase.initializeApp: the web plugin
-  // initializes it there and waits for the restored user.
+  // The JS Auth instance exists once Firebase.initializeApp has completed:
+  // the web plugin creates it there and waits for the restored user.
   auth_interop.Auth get _auth =>
       auth_interop.getAuthInstance(core_interop.app(app.name));
 
@@ -48,13 +45,10 @@ class FirebaseAuthWebTokenProvider implements AuthTokenProvider {
   @override
   String? get uid => _auth.currentUser?.uid;
 
-  // The uid the JS SDK reports through `onIdTokenChanged`: the current user
-  // first, then every sign-in, sign-out and token refresh.
-  //
-  // Each listener of the stream has its own JS listener for as long as it
-  // listens, so each gets the current user first. The stream does not reuse
-  // the one `FirebaseAuthWeb` shares with the app, as that one ends when the
-  // app's last listener cancels.
+  // Each listener of the stream gets its own JS `onIdTokenChanged` listener
+  // for as long as it listens, so each one receives the current user first.
+  // The stream does not reuse the listener `FirebaseAuthWeb` shares with the
+  // app, because that one ends when the app's last listener cancels.
   @override
   Stream<String?> get onIdTokenChange {
     return Stream.multi((controller) {

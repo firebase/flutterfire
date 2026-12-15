@@ -9,11 +9,9 @@ import 'package:firebase_core_platform_interface/firebase_core_platform_interfac
 
 /// Registers [FirebaseAuth] as the [AuthTokenProvider] of every app.
 ///
-/// The Flutter plugin registrant calls [registerWith] before `main` on
-/// Android, Apple platforms and Windows (see `dartPluginClass` in
-/// pubspec.yaml), so other Firebase packages can ask an app for the ID token
-/// of a user restored from a previous launch before the app has used
-/// [FirebaseAuth] itself. `firebase_auth_web` registers its own provider.
+/// Flutter calls [registerWith] at startup on Android, Apple platforms and
+/// Windows, through `dartPluginClass` in pubspec.yaml. On web,
+/// `firebase_auth_web` registers its own provider.
 class FirebaseAuthRegistrant {
   // Not meant to be instantiated.
   FirebaseAuthRegistrant._();
@@ -26,25 +24,19 @@ class FirebaseAuthRegistrant {
   }
 }
 
-/// Hands out the ID token and uid of the user signed in to [FirebaseAuth] for
-/// [app].
+/// The [AuthTokenProvider] backed by [FirebaseAuth].
 ///
 /// [getIdToken] and [uid] forward to the [User] member of the same name, and
-/// [onIdTokenChange] to [FirebaseAuth.idTokenChanges], so each returns and
-/// throws what that member does.
-///
-/// Resolved per app through `app.getService<AuthTokenProvider>()`; not for
-/// app code.
+/// [onIdTokenChange] to [FirebaseAuth.idTokenChanges].
 class FirebaseAuthTokenProvider implements AuthTokenProvider {
   /// Creates the provider for [app].
   FirebaseAuthTokenProvider(this.app);
 
-  /// The app whose Auth instance supplies the token.
+  /// The app whose [FirebaseAuth] instance supplies the token.
   final FirebaseApp app;
 
-  // Creating the Auth instance here is what the app would do itself; on
-  // Android, Apple and Windows the native Auth SDK already exists and the
-  // restored user is available synchronously.
+  // Creates and registers the app's FirebaseAuth instance when the app has
+  // not done so yet.
   FirebaseAuth get _auth => FirebaseAuth.instanceFor(app: app);
 
   @override
@@ -54,8 +46,8 @@ class FirebaseAuthTokenProvider implements AuthTokenProvider {
   @override
   String? get uid => _auth.currentUser?.uid;
 
-  // The uid of every event, without `distinct()`: a refreshed token repeats
-  // the uid, and consumers rely on that event.
+  // Emits the uid on every event, with no `distinct()`. A token refresh
+  // repeats the uid, and consumers use that event to fetch the new token.
   @override
   Stream<String?> get onIdTokenChange =>
       _auth.idTokenChanges().map((user) => user?.uid);

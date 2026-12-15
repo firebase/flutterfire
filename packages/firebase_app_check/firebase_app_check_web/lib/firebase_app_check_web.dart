@@ -96,7 +96,7 @@ class FirebaseAppCheckWeb extends FirebaseAppCheckPlatform {
     );
 
     FirebaseAppCheckPlatform.instance = FirebaseAppCheckWeb.instance;
-    // Other Firebase packages get App Check tokens from here.
+    // Makes App Check tokens available to other Firebase packages.
     registerFirebaseServiceFactory<AppCheckTokenProvider>(
       FirebaseAppCheckWebTokenProvider.new,
     );
@@ -115,13 +115,14 @@ class FirebaseAppCheckWeb extends FirebaseAppCheckPlatform {
     return 'FlutterFire-$appName-recaptchaSiteKey';
   }
 
-  /// The activated JS App Check instance of each app, shared by every
-  /// delegate for that app: the one `FirebaseAppCheck` holds, the one
-  /// `registerWith` activates from storage, and the app's
-  /// `AppCheckTokenProvider`.
+  /// The activated JS App Check instance of each app, by app name.
+  ///
+  /// Shared by every [FirebaseAppCheckWeb] created for the app, so that all
+  /// of them see the same activation.
   static final Map<String, app_check_interop.AppCheck> _webAppChecks = {};
 
-  /// The app's JS App Check instance; activation creates it.
+  /// The app's JS App Check instance. Throws if the app has not activated App
+  /// Check.
   app_check_interop.AppCheck? get _delegate {
     final webAppCheck = _webAppChecks[app.name];
     if (webAppCheck == null) {

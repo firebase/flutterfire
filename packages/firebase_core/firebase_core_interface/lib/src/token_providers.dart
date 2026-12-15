@@ -1,149 +1,101 @@
-// Copyright 2026 The Chromium Authors. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
+// Copyright 2026, the Chromium project authors.  Please see the AUTHORS file
+// for details. All rights reserved. Use of this source code is governed by a
+// BSD-style license that can be found in the LICENSE file.
 
 import 'firebase.dart';
 
-/// Hands out the signed-in user's ID token for one [FirebaseApp].
+/// Provides the signed-in user's ID token and uid for a [FirebaseApp].
 ///
-/// The package that implements Auth for an app registers one, so that
-/// Firebase packages that attach the token to their own requests (as the
-/// Functions SDKs do) can ask `app.getService<AuthTokenProvider>()` without
-/// depending on that package. `null` from `getService` means no Auth
-/// implementation is registered for the app.
+/// The Auth package registers an implementation for each app. Other Firebase
+/// packages get it with `app.getService<AuthTokenProvider>()`, which returns
+/// `null` when the app has no Auth package.
 ///
-/// The members mirror the Auth package's own token API, with the uid in
-/// place of the user, so a package that moves from that API to this provider
-/// keeps the same behavior and the same failures.
-///
-/// Not for app code: use the Auth package's own API instead.
+/// Intended for Firebase packages, not for app code.
 abstract interface class AuthTokenProvider implements FirebaseService {
-  /// The signed-in user's ID token, or `null` when nobody is signed in.
+  /// Returns the signed-in user's ID token, or `null` when no user is signed
+  /// in.
   ///
-  /// With [forceRefresh], a fresh token is fetched even when the cached one
-  /// is still valid.
+  /// When [forceRefresh] is `true`, fetches a new token even if the current
+  /// one has not expired.
   ///
-  /// Throws the Auth implementation's exception when it can't produce a
-  /// token, as `User.getIdToken` does.
+  /// Throws the Auth package's exception when the token cannot be fetched.
   Future<String?> getIdToken([bool forceRefresh = false]);
 
-  /// The signed-in user's uid, or `null` when nobody is signed in.
-  ///
-  /// For state a package keeps per user, such as a local cache.
+  /// The signed-in user's uid, or `null` when no user is signed in.
   String? get uid;
 
-  /// The signed-in user's uid, now and whenever the user or the user's ID
-  /// token changes.
+  /// The signed-in user's uid, emitted on listen and then on every sign-in,
+  /// sign-out and ID token refresh.
   ///
-  /// The first event is the current state. After that there is an event on
-  /// sign-in, on sign-out and on every ID token refresh. `null` means nobody
-  /// is signed in.
+  /// Emits `null` when no user is signed in. A token refresh emits the same
+  /// uid again, so use `distinct()` to follow sign-in and sign-out only.
   ///
-  /// The uid repeats when only the token changed. An event is never dropped
-  /// because the uid is unchanged. A consumer that only cares about sign-in
-  /// and sign-out can use `.distinct()`.
-  ///
-  /// The event does not carry the token. A consumer calls [getIdToken] after
-  /// the event, and reads [uid] again after the await, because the user can
-  /// change in between.
-  ///
-  /// This mirrors `FirebaseAuth.idTokenChanges`, with the uid in place of the
-  /// user.
+  /// Events do not carry the token. Call [getIdToken] to get it, then read
+  /// [uid] again, because the user can change while the token is fetched.
   Stream<String?> get onIdTokenChange;
 }
 
-/// Hands out App Check tokens for one [FirebaseApp].
+/// Provides App Check tokens for a [FirebaseApp].
 ///
-/// The package that implements App Check for an app registers one, so that
-/// Firebase packages that attach the token to their own requests can ask
-/// `app.getService<AppCheckTokenProvider>()` without depending on that
-/// package. `null` from `getService` means no App Check implementation is
-/// registered for the app.
+/// The App Check package registers an implementation for each app. Other
+/// Firebase packages get it with `app.getService<AppCheckTokenProvider>()`,
+/// which returns `null` when the app has no App Check package.
 ///
-/// The members mirror the App Check package's own token API: each one
-/// returns and throws what the `FirebaseAppCheck` member of the same name
-/// does. A package that moves from that API to this provider keeps the same
-/// calls and the same failures.
+/// The token methods throw when App Check cannot produce a token, for example
+/// on Android and web when the app has not activated App Check.
 ///
-/// An app that never activated App Check is not a separate state in this
-/// contract. On Android and web it shows up as a failed call. On Apple
-/// platforms the plugin installs a default DeviceCheck provider, so a real
-/// attempt is made.
-///
-/// A failure is not always a `FirebaseException`: on web, a call before
-/// activation throws a plain `Exception`. Consumers should catch broadly.
-///
-/// What to send when a call fails is up to the consumer. The native
-/// Functions SDKs send a placeholder token, the JS Functions SDK omits the
-/// header. Consumers that send the placeholder can use
-/// [appCheckPlaceholderToken].
-///
-/// Not for app code: use the App Check package's own API instead.
+/// Intended for Firebase packages, not for app code.
 abstract interface class AppCheckTokenProvider implements FirebaseService {
-  /// The App Check token, or `null` when App Check has none to give.
+  /// Returns the App Check token, or `null` when App Check has none.
   ///
-  /// With [forceRefresh], a fresh token is fetched even when the cached one
-  /// is still valid.
+  /// When [forceRefresh] is `true`, fetches a new token even if the cached
+  /// one has not expired.
   ///
-  /// Throws what `FirebaseAppCheck.getToken` throws when App Check can't
-  /// produce a token, for example before App Check is activated on Android
-  /// and web.
+  /// Throws the App Check package's exception when the token cannot be
+  /// fetched.
   Future<String?> getToken([bool? forceRefresh]);
 
-  /// A limited-use App Check token, for backends that enforce replay
+  /// Returns a limited-use App Check token, for backends that enforce replay
   /// protection.
   ///
-  /// Throws what `FirebaseAppCheck.getLimitedUseToken` throws when App Check
-  /// can't produce a token, for example before App Check is activated on
-  /// Android and web.
+  /// Throws the App Check package's exception when the token cannot be
+  /// fetched.
   Future<String> getLimitedUseToken();
 
-  /// The App Check token, whenever it changes.
+  /// The App Check token, emitted whenever it changes.
   ///
-  /// For packages that keep a connection open and re-send the token when it
-  /// is refreshed. Behaves as `FirebaseAppCheck.onTokenChange` does. On web,
-  /// reading it throws a plain `Exception` until App Check is activated.
+  /// On web, reading this throws when the app has not activated App Check.
   Stream<String?> get onTokenChange;
 }
 
-/// The token the App Check SDKs give other Firebase SDKs when they can't
-/// produce a real one: base64 for `{"error":"UNKNOWN_ERROR"}`.
+/// The placeholder to send in place of an App Check token when one cannot be
+/// fetched.
 ///
-/// The same value as `DefaultAppCheckTokenResult.DUMMY_TOKEN` on Android,
-/// `kPlaceholderTokenValue` in the Apple SDK's AppCheckCore and the JS SDK's
-/// `formatDummyToken` output.
-///
-/// For consumers of [AppCheckTokenProvider] that send the placeholder when a
-/// token request fails, as the native SDKs do.
+/// It is the base64 encoding of `{"error":"UNKNOWN_ERROR"}`.
 const String appCheckPlaceholderToken = 'eyJlcnJvciI6IlVOS05PV05fRVJST1IifQ==';
 
-/// Hands out the FCM registration token for one [FirebaseApp].
+/// Provides the FCM registration token for a [FirebaseApp].
 ///
-/// The package that implements Messaging for an app registers one, so that
-/// Firebase packages that attach the token to their own requests (as the
-/// Functions SDKs do) can ask `app.getService<MessagingTokenProvider>()`
-/// without depending on that package. `null` from `getService` means no
-/// Messaging implementation is registered for the app.
+/// The Messaging package registers an implementation for each app. Other
+/// Firebase packages get it with `app.getService<MessagingTokenProvider>()`,
+/// which returns `null` when the app has no Messaging package.
 ///
-/// Not for app code: use the Messaging package's own API instead.
+/// Intended for Firebase packages, not for app code.
 abstract interface class MessagingTokenProvider implements FirebaseService {
-  /// The FCM registration token the Messaging implementation holds, or
-  /// `null` when it has none.
+  /// Returns the FCM registration token, or `null` when there is none to
+  /// return.
   ///
-  /// Never prompts for notification permission. On Apple platforms this is a
-  /// cached read only; on Android and web it may register a token when none
-  /// is stored. On Android that differs from native Functions, whose
-  /// Instance ID read returns the stored token or `null` at once and only
-  /// starts a sync in the background: the Messaging SDK has no public read
-  /// that returns only a stored token. On Android the answer is `null`
-  /// when the manifest enables the installation ID
-  /// (`firebase_messaging_installation_id_enabled`), as native Functions
-  /// does: fetching a legacy token then creates a second registration, and
-  /// FCM rejects sends to the installation ID. Never throws, unlike
-  /// [AuthTokenProvider.getIdToken] and [AppCheckTokenProvider.getToken]:
-  /// when the token can't be read the answer is `null`, as the FCM header is
-  /// best-effort in the native Functions SDKs too. Messaging serves the
-  /// default app only, in FlutterFire as in native FCM, so the answer is
-  /// `null` for any other app.
+  /// Never throws and never asks for notification permission.
+  ///
+  /// Returns `null` in each of these cases:
+  ///
+  /// * The token cannot be read.
+  /// * The app is not the default app.
+  /// * On Android, the manifest sets
+  ///   `firebase_messaging_installation_id_enabled`.
+  /// * On web, notification permission has not been granted.
+  ///
+  /// On Android and web, a token is fetched when none is stored. On Apple
+  /// platforms, only a stored token is returned.
   Future<String?> getFcmToken();
 }

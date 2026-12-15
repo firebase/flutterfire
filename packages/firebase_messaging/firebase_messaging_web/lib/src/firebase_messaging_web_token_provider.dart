@@ -7,11 +7,9 @@ import 'package:firebase_core_platform_interface/firebase_core_platform_interfac
     show MessagingTokenProvider;
 import 'package:firebase_messaging_web/firebase_messaging_web.dart';
 
-/// Hands out the FCM registration token Messaging holds for [app].
+/// The [MessagingTokenProvider] for web.
 ///
-/// `FirebaseMessagingWeb.registerWith` registers it as the app's
-/// [MessagingTokenProvider]. Resolved per app through
-/// `app.getService<MessagingTokenProvider>()`; not for app code.
+/// Registered by `FirebaseMessagingWeb.registerWith`.
 class FirebaseMessagingWebTokenProvider implements MessagingTokenProvider {
   /// Creates the provider for [app].
   FirebaseMessagingWebTokenProvider(this.app);
@@ -28,7 +26,7 @@ class FirebaseMessagingWebTokenProvider implements MessagingTokenProvider {
     try {
       return await FirebaseMessagingWeb(app: app).getCachedToken();
     } catch (_) {
-      // The Functions SDKs send no token when Messaging can't read one.
+      // A failed read is reported as no token.
       return null;
     }
   }

@@ -34,9 +34,8 @@ dev_dependencies:
   plugin_platform_interface: ^2.1.3
 
 flutter:
-  # `dartPluginClass` registers Messaging as the app's `MessagingTokenProvider`
-  # before `main` (and in background isolates the engine starts), so other
-  # Firebase packages can read the FCM token before the app uses Messaging.
+  # `dartPluginClass` registers the app's `MessagingTokenProvider` at startup,
+  # before `main`.
   plugin:
     platforms:
       android:

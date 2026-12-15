@@ -97,9 +97,11 @@ class FirebaseApp {
     );
   }
 
-  /// Returns the service registered for this app as [T], or creates it from
-  /// the factory registered with `registerFirebaseServiceFactory`, or `null`
-  /// when there is neither.
+  /// Returns the service registered for this app as [T].
+  ///
+  /// When none is registered, creates one from the factory registered with
+  /// [registerFirebaseServiceFactory]. Returns `null` when there is no
+  /// factory either.
   T? getService<T extends FirebaseService>() {
     final registered = _registries[name]?[T]?.service;
     if (registered != null) {
@@ -124,20 +126,19 @@ abstract class FirebaseService {}
 
 final Map<Type, _FirebaseServiceFactory> _serviceFactories = {};
 
-/// Registers how to create a [T] for any [FirebaseApp] that has none
-/// registered.
+/// Registers a factory that creates the [T] service of a [FirebaseApp] on
+/// demand.
 ///
-/// For Firebase packages that must be reachable through
-/// [FirebaseApp.getService] before the app has used them, such as the Auth
-/// implementation handing out the token of a user restored from a previous
-/// launch. Plugin registrants call this before `main`, when no [FirebaseApp]
-/// exists yet. Not for app code.
+/// [create] runs the first time [FirebaseApp.getService] is called for [T] on
+/// an app that has no [T] registered. The result is kept for that app, so
+/// later lookups return the same instance, and [dispose] is called with it
+/// when the app is deleted.
 ///
-/// [create] runs on the first `getService<T>()` on an app, and the result is
-/// registered for that app as if by [FirebaseApp.registerService], so later
-/// lookups return the same instance and [FirebaseApp.delete] calls [dispose]
-/// on it. A service registered with [FirebaseApp.registerService] always takes
-/// precedence.
+/// A service registered with [FirebaseApp.registerService] takes precedence
+/// over the factory.
+///
+/// Can be called before any [FirebaseApp] exists. Intended for Firebase
+/// packages, not for app code.
 void registerFirebaseServiceFactory<T extends FirebaseService>(
   T Function(FirebaseApp app) create, {
   Future<void> Function(T service)? dispose,
@@ -162,9 +163,8 @@ class _FirebaseServiceFactory<T extends FirebaseService> {
   final T Function(FirebaseApp app) create;
   final Future<void> Function(T service)? _dispose;
 
-  /// The dispose callback for [service], bound the way
-  /// [FirebaseApp.registerService] binds its own, or `null` when the factory
-  /// registered none.
+  /// The dispose callback bound to [service], or `null` when the factory has
+  /// none.
   Future<void> Function()? disposer(FirebaseService service) {
     final dispose = _dispose;
     return dispose == null ? null : () => dispose(service as T);

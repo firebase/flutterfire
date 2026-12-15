@@ -33,9 +33,8 @@ dev_dependencies:
   plugin_platform_interface: ^2.1.3
 
 flutter:
-  # `dartPluginClass` registers App Check as the app's `AppCheckTokenProvider`
-  # before `main` (and in background isolates the engine starts), so other
-  # Firebase packages can ask for a token before the app uses App Check.
+  # `dartPluginClass` registers the app's `AppCheckTokenProvider` at startup,
+  # before `main`.
   plugin:
     platforms:
       android:

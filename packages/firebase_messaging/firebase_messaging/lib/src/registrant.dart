@@ -9,11 +9,9 @@ import 'package:firebase_messaging_platform_interface/firebase_messaging_platfor
 
 /// Registers Messaging as the [MessagingTokenProvider] of every app.
 ///
-/// The Flutter plugin registrant calls [registerWith] before `main` on
-/// Android and Apple platforms (see `dartPluginClass` in pubspec.yaml), so
-/// other Firebase packages can ask an app for the FCM token before the app
-/// has used Messaging itself. `firebase_messaging_web` registers its own
-/// provider.
+/// Flutter calls [registerWith] at startup on Android and Apple platforms,
+/// through `dartPluginClass` in pubspec.yaml. On web,
+/// `firebase_messaging_web` registers its own provider.
 class FirebaseMessagingRegistrant {
   // Not meant to be instantiated.
   FirebaseMessagingRegistrant._();
@@ -26,10 +24,7 @@ class FirebaseMessagingRegistrant {
   }
 }
 
-/// Hands out the FCM registration token Messaging holds for [app].
-///
-/// Resolved per app through `app.getService<MessagingTokenProvider>()`; not
-/// for app code.
+/// The [MessagingTokenProvider] backed by [FirebaseMessagingPlatform].
 class FirebaseMessagingTokenProvider implements MessagingTokenProvider {
   /// Creates the provider for [app].
   FirebaseMessagingTokenProvider(this.app);
@@ -44,15 +39,15 @@ class FirebaseMessagingTokenProvider implements MessagingTokenProvider {
       return null;
     }
     try {
-      // A delegate of its own, rather than FirebaseMessaging.instance, whose
-      // getter has a foreground-message side effect. The read doesn't depend
-      // on the plugin constants.
+      // Uses the platform instance directly: the FirebaseMessaging.instance
+      // getter also reports the foreground-message state to the platform.
+      // The read does not depend on the plugin constants.
       return await FirebaseMessagingPlatform.instanceFor(
         app: app,
         pluginConstants: const {},
       ).getCachedToken();
     } catch (_) {
-      // The Functions SDKs send no token when Messaging can't read one.
+      // A failed read is reported as no token.
       return null;
     }
   }

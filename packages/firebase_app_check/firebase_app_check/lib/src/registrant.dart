@@ -9,10 +9,8 @@ import 'package:firebase_core_platform_interface/firebase_core_platform_interfac
 
 /// Registers [FirebaseAppCheck] as the [AppCheckTokenProvider] of every app.
 ///
-/// The Flutter plugin registrant calls [registerWith] before `main` on
-/// Android, Apple platforms and Windows (see `dartPluginClass` in
-/// pubspec.yaml), so other Firebase packages can ask an app for an App Check
-/// token before the app has used [FirebaseAppCheck] itself.
+/// Flutter calls [registerWith] at startup on Android, Apple platforms and
+/// Windows, through `dartPluginClass` in pubspec.yaml. On web,
 /// `firebase_app_check_web` registers its own provider.
 class FirebaseAppCheckRegistrant {
   // Not meant to be instantiated.
@@ -26,28 +24,23 @@ class FirebaseAppCheckRegistrant {
   }
 }
 
-/// Hands out [FirebaseAppCheck]'s tokens for [app].
+/// The [AppCheckTokenProvider] backed by [FirebaseAppCheck].
 ///
 /// Each member forwards to the [FirebaseAppCheck] member of the same name, so
 /// it returns and throws what that member does.
-///
-/// Resolved per app through `app.getService<AppCheckTokenProvider>()`; not for
-/// app code.
 class FirebaseAppCheckTokenProvider implements AppCheckTokenProvider {
   /// Creates the provider for [app].
   FirebaseAppCheckTokenProvider(this.app);
 
-  /// The app whose App Check instance supplies the token.
+  /// The app whose [FirebaseAppCheck] instance supplies the token.
   final FirebaseApp app;
 
-  // Creating the App Check instance here is what the app would do itself.
-  // It also registers FirebaseAppCheck as a service of the app, so
-  // `app.getService<FirebaseAppCheck>()` returns it from then on. Until the
-  // app activates App Check, token requests fail on Android and web.
+  // Creates and registers the app's FirebaseAppCheck instance when the app
+  // has not done so yet.
   FirebaseAppCheck get _appCheck => FirebaseAppCheck.instanceFor(app: app);
 
-  // Both are async so that an error always arrives through the returned
-  // Future, as the contract says, and is never thrown by the call itself.
+  // Both are async, so that every error is reported through the returned
+  // Future.
   @override
   Future<String?> getToken([bool? forceRefresh]) async =>
       _appCheck.getToken(forceRefresh);
