@@ -43,13 +43,15 @@ on:
 
 jobs:
   changes:
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     uses: ./.github/workflows/reusable_repo_changes.yaml
     with:
       app-path: 'tests'
+      linux-runner: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || '' }}
 
   android:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.android == 'true'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -181,7 +183,7 @@ jobs:
 
   agp9-compatibility:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.android == 'true'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -200,7 +202,7 @@ jobs:
 
   ios:
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.ios == 'true'
     permissions:
       contents: read
     runs-on: xcode-27
@@ -316,7 +318,7 @@ jobs:
 
   macos:
     needs: changes
-    if: needs.changes.outputs.macos == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.macos == 'true'
     permissions:
       contents: read
     runs-on: xcode-27
@@ -444,26 +446,33 @@ jobs:
 
   web:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: (vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))) && needs.changes.outputs.web == 'true'
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 25 }}
+    env:
+      USE_SELF_HOSTED: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup-flutterfire
         timeout-minutes: 15
         with:
+          self-hosted: ${{ env.USE_SELF_HOSTED }}
           firebase-tools-version: '15.25.1'
           bootstrap-scope: tests
       # The ubuntu runner image ships Google Chrome and a chromedriver build
       # that is matched to it — that pairing IS our pinning strategy, so we use
       # the image binaries rather than downloading our own.
       - name: 'Set up Chrome and chromedriver'
+        if: env.USE_SELF_HOSTED != 'true'
         run: |
           echo "$CHROMEWEBDRIVER" >> "$GITHUB_PATH"
           google-chrome --version
           "$CHROMEWEBDRIVER/chromedriver" --version
+      - name: 'Set up Chrome and chromedriver (self-hosted)'
+        if: env.USE_SELF_HOSTED == 'true'
+        uses: ./.github/actions/setup-chrome
       - name: Generate dummy Firebase configs
         run: dart ./.github/workflows/scripts/generate-dummy-firebase-configs.dart
       - name: Firebase Emulator Cache
@@ -520,26 +529,33 @@ jobs:
 
   web-wasm:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: (vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))) && needs.changes.outputs.web == 'true'
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 25 }}
+    env:
+      USE_SELF_HOSTED: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup-flutterfire
         timeout-minutes: 15
         with:
+          self-hosted: ${{ env.USE_SELF_HOSTED }}
           firebase-tools-version: '15.25.1'
           bootstrap-scope: tests
       # The ubuntu runner image ships Google Chrome and a chromedriver build
       # that is matched to it — that pairing IS our pinning strategy, so we use
       # the image binaries rather than downloading our own.
       - name: 'Set up Chrome and chromedriver'
+        if: env.USE_SELF_HOSTED != 'true'
         run: |
           echo "$CHROMEWEBDRIVER" >> "$GITHUB_PATH"
           google-chrome --version
           "$CHROMEWEBDRIVER/chromedriver" --version
+      - name: 'Set up Chrome and chromedriver (self-hosted)'
+        if: env.USE_SELF_HOSTED == 'true'
+        uses: ./.github/actions/setup-chrome
       - name: Generate dummy Firebase configs
         run: dart ./.github/workflows/scripts/generate-dummy-firebase-configs.dart
       - name: Firebase Emulator Cache
@@ -601,7 +617,7 @@ jobs:
 
   windows:
     needs: changes
-    if: needs.changes.outputs.windows == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.windows == 'true'
     permissions:
       contents: read
     runs-on: windows-latest

@@ -22,6 +22,7 @@ on:
       - '.github/workflows/e2e_tests_remote_config.yaml'
       - '.github/workflows/reusable_e2e_*.yaml'
       - '.github/actions/setup-flutterfire/**'
+      - '.github/actions/paths-filter-action/**'
       - '.github/workflows/scripts/**'
   push:
     branches:
@@ -32,6 +33,7 @@ on:
       - '.github/workflows/e2e_tests_remote_config.yaml'
       - '.github/workflows/reusable_e2e_*.yaml'
       - '.github/actions/setup-flutterfire/**'
+      - '.github/actions/paths-filter-action/**'
       - '.github/workflows/scripts/**'
   workflow_call:
     inputs:

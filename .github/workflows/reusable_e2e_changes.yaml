@@ -42,6 +42,15 @@ on:
           it skips every platform job that needs its outputs.
         type: boolean
         default: false
+      linux-runner:
+        description: >-
+          Optional custom self-hosted Linux runner label. When empty (default),
+          runs on ubuntu-latest with the hosted paths-filter action. Callers
+          passing a self-hosted runner label are responsible for gating
+          untrusted events such as fork pull requests.
+        type: string
+        required: false
+        default: ''
     outputs:
       android:
         description: 'true when the diff can affect the Android build or tests.'
@@ -66,7 +75,7 @@ jobs:
   changes:
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.linux-runner || 'ubuntu-latest' }}
     timeout-minutes: 5
     # Live tier requires the live-project secrets, which fork and dependabot
     # PRs do not receive.
@@ -75,63 +84,85 @@ jobs:
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        github.actor != 'dependabot[bot]')
+    env:
+      # The optional package entries fall back to a path that cannot exist
+      # rather than being omitted: an expression can pick a list *item*, not
+      # whether the item is there at all.
+      # `packages/*/<name>` avoids needing the product directory as a
+      # separate input - plugin package names are unique repo-wide.
+      # Both this file and the caller are in `shared`: a change to either
+      # must run everything.
+      # `macos` also matches `ios/**`: each plugin's `macos/` sources are
+      # symlinks into `ios/`, and git reports an edit at the link target,
+      # so a Swift change shared by both platforms only shows up there.
+      PATH_FILTERS: |
+        shared: &shared
+          - 'packages/firebase_core/**'
+          - '${{ inputs.package-path }}/lib/**'
+          - '${{ inputs.package-path }}/pubspec.yaml'
+          - '${{ inputs.platform-interface-package && format('packages/*/{0}/**', inputs.platform-interface-package) || 'packages/__none__/**' }}'
+          - '${{ inputs.package-path }}/example/integration_test/**'
+          - '${{ inputs.package-path }}/example/test_driver/**'
+          - '${{ inputs.package-path }}/example/lib/**'
+          - '${{ inputs.package-path }}/example/pubspec.yaml'
+          - '.github/workflows/reusable_e2e_*.yaml'
+          - '.github/workflows/e2e_tests_*.yaml'
+          - '.github/actions/setup-flutterfire/**'
+          - '.github/actions/paths-filter-action/**'
+          - '.github/workflows/scripts/**'
+        android:
+          - *shared
+          - '${{ inputs.package-path }}/android/**'
+          - '${{ inputs.package-path }}/example/android/**'
+        ios:
+          - *shared
+          - '${{ inputs.package-path }}/ios/**'
+          - '${{ inputs.package-path }}/darwin/**'
+          - '${{ inputs.package-path }}/example/ios/**'
+        macos:
+          - *shared
+          - '${{ inputs.package-path }}/macos/**'
+          - '${{ inputs.package-path }}/ios/**'
+          - '${{ inputs.package-path }}/darwin/**'
+          - '${{ inputs.package-path }}/example/macos/**'
+        web:
+          - *shared
+          - '${{ inputs.web-package && format('packages/*/{0}/**', inputs.web-package) || 'packages/__none__/**' }}'
+          - '${{ inputs.package-path }}/example/web/**'
+          - '.github/actions/setup-chrome/**'
+        windows:
+          - *shared
+          - '${{ inputs.package-path }}/windows/**'
+          - '${{ inputs.package-path }}/example/windows/**'
     outputs:
-      android: ${{ steps.filter.outputs.android || 'true' }}
-      ios: ${{ steps.filter.outputs.ios || 'true' }}
-      macos: ${{ steps.filter.outputs.macos || 'true' }}
-      web: ${{ steps.filter.outputs.web || 'true' }}
-      windows: ${{ steps.filter.outputs.windows || 'true' }}
+      android: ${{ steps.filter-hosted.outputs.android || steps.filter-git.outputs.android || 'true' }}
+      ios: ${{ steps.filter-hosted.outputs.ios || steps.filter-git.outputs.ios || 'true' }}
+      macos: ${{ steps.filter-hosted.outputs.macos || steps.filter-git.outputs.macos || 'true' }}
+      web: ${{ steps.filter-hosted.outputs.web || steps.filter-git.outputs.web || 'true' }}
+      windows: ${{ steps.filter-hosted.outputs.windows || steps.filter-git.outputs.windows || 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: github.event_name == 'pull_request'
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
-        if: github.event_name == 'pull_request'
-        id: filter
         with:
-          # The optional package entries fall back to a path that cannot exist
-          # rather than being omitted: an expression can pick a list *item*, not
-          # whether the item is there at all.
-          # `packages/*/<name>` avoids needing the product directory as a
-          # separate input - plugin package names are unique repo-wide.
-          # Both this file and the caller are in `shared`: a change to either
-          # must run everything.
-          # `macos` also matches `ios/**`: each plugin's `macos/` sources are
-          # symlinks into `ios/`, and git reports an edit at the link target,
-          # so a Swift change shared by both platforms only shows up there.
-          filters: |
-            shared: &shared
-              - 'packages/firebase_core/**'
-              - '${{ inputs.package-path }}/lib/**'
-              - '${{ inputs.package-path }}/pubspec.yaml'
-              - '${{ inputs.platform-interface-package && format('packages/*/{0}/**', inputs.platform-interface-package) || 'packages/__none__/**' }}'
-              - '${{ inputs.package-path }}/example/integration_test/**'
-              - '${{ inputs.package-path }}/example/test_driver/**'
-              - '${{ inputs.package-path }}/example/lib/**'
-              - '${{ inputs.package-path }}/example/pubspec.yaml'
-              - '.github/workflows/reusable_e2e_*.yaml'
-              - '.github/workflows/e2e_tests_*.yaml'
-              - '.github/actions/setup-flutterfire/**'
-              - '.github/workflows/scripts/**'
-            android:
-              - *shared
-              - '${{ inputs.package-path }}/android/**'
-              - '${{ inputs.package-path }}/example/android/**'
-            ios:
-              - *shared
-              - '${{ inputs.package-path }}/ios/**'
-              - '${{ inputs.package-path }}/darwin/**'
-              - '${{ inputs.package-path }}/example/ios/**'
-            macos:
-              - *shared
-              - '${{ inputs.package-path }}/macos/**'
-              - '${{ inputs.package-path }}/ios/**'
-              - '${{ inputs.package-path }}/darwin/**'
-              - '${{ inputs.package-path }}/example/macos/**'
-            web:
-              - *shared
-              - '${{ inputs.web-package && format('packages/*/{0}/**', inputs.web-package) || 'packages/__none__/**' }}'
-              - '${{ inputs.package-path }}/example/web/**'
-            windows:
-              - *shared
-              - '${{ inputs.package-path }}/windows/**'
-              - '${{ inputs.package-path }}/example/windows/**'
+          fetch-depth: ${{ inputs.linux-runner == '' && 1 || 0 }}
+      - uses: ./.github/actions/paths-filter-action
+        if: github.event_name == 'pull_request' && inputs.linux-runner == ''
+        id: filter-hosted
+        with:
+          filters: ${{ env.PATH_FILTERS }}
+      - name: Evaluate changed paths (self-hosted)
+        if: github.event_name == 'pull_request' && inputs.linux-runner != ''
+        id: filter-git
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if ! command -v python3 >/dev/null 2>&1; then
+            SUDO=""
+            if [ "$(id -u)" -ne 0 ]; then
+              SUDO="sudo"
+            fi
+            $SUDO apt-get update -qq
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3
+          fi
+          python3 .github/workflows/scripts/filter_changed_paths.py

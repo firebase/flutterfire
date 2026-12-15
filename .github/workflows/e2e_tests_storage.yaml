@@ -20,6 +20,8 @@ on:
       - '.github/workflows/e2e_tests_storage.yaml'
       - '.github/workflows/reusable_e2e_*.yaml'
       - '.github/actions/setup-flutterfire/**'
+      - '.github/actions/paths-filter-action/**'
+      - '.github/actions/setup-chrome/**'
       - '.github/workflows/scripts/**'
   push:
     branches:
@@ -30,6 +32,8 @@ on:
       - '.github/workflows/e2e_tests_storage.yaml'
       - '.github/workflows/reusable_e2e_*.yaml'
       - '.github/actions/setup-flutterfire/**'
+      - '.github/actions/paths-filter-action/**'
+      - '.github/actions/setup-chrome/**'
       - '.github/workflows/scripts/**'
   workflow_call:
     inputs:
@@ -42,15 +46,17 @@ permissions:
 
 jobs:
   changes:
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     uses: ./.github/workflows/reusable_e2e_changes.yaml
     with:
       package-path: 'packages/firebase_storage/firebase_storage'
       platform-interface-package: 'firebase_storage_platform_interface'
       web-package: 'firebase_storage_web'
+      linux-runner: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || '' }}
 
   android:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/reusable_e2e_android.yaml
     with:
       package-path: 'packages/firebase_storage/firebase_storage'
@@ -61,7 +67,7 @@ jobs:
 
   ios:
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.ios == 'true'
     uses: ./.github/workflows/reusable_e2e_ios.yaml
     with:
       package-path: 'packages/firebase_storage/firebase_storage'
@@ -73,7 +79,7 @@ jobs:
 
   macos:
     needs: changes
-    if: needs.changes.outputs.macos == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.macos == 'true'
     uses: ./.github/workflows/reusable_e2e_macos.yaml
     with:
       package-path: 'packages/firebase_storage/firebase_storage'
@@ -85,7 +91,7 @@ jobs:
 
   web:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: (vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))) && needs.changes.outputs.web == 'true'
     uses: ./.github/workflows/reusable_e2e_web.yaml
     with:
       package-path: 'packages/firebase_storage/firebase_storage'
@@ -93,10 +99,11 @@ jobs:
       native-config-args: '--storage-native'
       storage-emulator-debug: true
       nightly_test_mode: ${{ inputs.nightly_test_mode == true }}
+      linux-runner: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || '' }}
 
   windows:
     needs: changes
-    if: needs.changes.outputs.windows == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.windows == 'true'
     uses: ./.github/workflows/reusable_e2e_windows.yaml
     with:
       package-path: 'packages/firebase_storage/firebase_storage'

@@ -20,6 +20,8 @@ on:
       - '.github/workflows/e2e_tests_functions.yaml'
       - '.github/workflows/reusable_e2e_*.yaml'
       - '.github/actions/setup-flutterfire/**'
+      - '.github/actions/paths-filter-action/**'
+      - '.github/actions/setup-chrome/**'
       - '.github/workflows/scripts/**'
   push:
     branches:
@@ -30,6 +32,8 @@ on:
       - '.github/workflows/e2e_tests_functions.yaml'
       - '.github/workflows/reusable_e2e_*.yaml'
       - '.github/actions/setup-flutterfire/**'
+      - '.github/actions/paths-filter-action/**'
+      - '.github/actions/setup-chrome/**'
       - '.github/workflows/scripts/**'
   workflow_call:
     inputs:
@@ -42,15 +46,17 @@ permissions:
 
 jobs:
   changes:
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     uses: ./.github/workflows/reusable_e2e_changes.yaml
     with:
       package-path: 'packages/cloud_functions/cloud_functions'
       platform-interface-package: 'cloud_functions_platform_interface'
       web-package: 'cloud_functions_web'
+      linux-runner: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || '' }}
 
   android:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.android == 'true'
     uses: ./.github/workflows/reusable_e2e_android.yaml
     with:
       package-path: 'packages/cloud_functions/cloud_functions'
@@ -60,7 +66,7 @@ jobs:
 
   ios:
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.ios == 'true'
     uses: ./.github/workflows/reusable_e2e_ios.yaml
     with:
       package-path: 'packages/cloud_functions/cloud_functions'
@@ -71,7 +77,7 @@ jobs:
 
   macos:
     needs: changes
-    if: needs.changes.outputs.macos == 'true'
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' && needs.changes.outputs.macos == 'true'
     uses: ./.github/workflows/reusable_e2e_macos.yaml
     with:
       package-path: 'packages/cloud_functions/cloud_functions'
@@ -82,10 +88,11 @@ jobs:
 
   web:
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: (vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))) && needs.changes.outputs.web == 'true'
     uses: ./.github/workflows/reusable_e2e_web.yaml
     with:
       package-path: 'packages/cloud_functions/cloud_functions'
       package-scope: 'cloud_functions*'
       native-config-args: '--functions-native'
       nightly_test_mode: ${{ inputs.nightly_test_mode == true }}
+      linux-runner: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || '' }}
