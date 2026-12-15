@@ -26,11 +26,11 @@ class FirebaseAppCheckWebTokenProvider implements AppCheckTokenProvider {
       FirebaseAppCheckPlatform.instanceFor(app: app);
 
   @override
-  Future<String?> getToken([bool? forceRefresh]) =>
+  Future<String?> getToken([bool? forceRefresh]) async =>
       _appCheck.getToken(forceRefresh ?? false);
 
   @override
-  Future<String> getLimitedUseToken() => _appCheck.getLimitedUseToken();
+  Future<String> getLimitedUseToken() async => _appCheck.getLimitedUseToken();
 
   // The same stream FirebaseAppCheck's listeners use for the app. It lasts
   // until the last listener cancels.

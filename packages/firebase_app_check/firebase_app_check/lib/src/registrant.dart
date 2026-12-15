@@ -39,8 +39,6 @@ class FirebaseAppCheckTokenProvider implements AppCheckTokenProvider {
   // has not done so yet.
   FirebaseAppCheck get _appCheck => FirebaseAppCheck.instanceFor(app: app);
 
-  // Both are async, so that every error is reported through the returned
-  // Future.
   @override
   Future<String?> getToken([bool? forceRefresh]) async =>
       _appCheck.getToken(forceRefresh);
