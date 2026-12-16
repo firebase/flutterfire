@@ -115,7 +115,9 @@ jobs:
       TEST_TARGET: ${{ inputs.test-target }}
       NATIVE_CONFIG_ARGS: ${{ inputs.native-config-args }}
       INFO_PLIST_OVERRIDES: ${{ inputs.info-plist-overrides }}
-    timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 60 }}
+    # Build Application is capped at 25 (the SPM retry stays inside that step),
+    # Ensure Simulator Ready at 13, E2E at 55, plus setup and the failure crash dump.
+    timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 130 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       # Use the xcode-27 image default (Xcode 27 / iOS 27). Do not pin an older
@@ -271,145 +273,23 @@ jobs:
         working-directory: ./.github/workflows/scripts
         # Covers booting the emulator suite as well as the tests themselves, since
         # `emulators:exec` now owns both.
-        # Fits one cold (15 min) and two warm (10 min) alarm-bounded test
-        # attempts plus one simulator recycle.
-        timeout-minutes: 45
+        # 900 + 90 + 600 + 660 + 600 = 47.5 min, plus ~2 min emulator boot.
+        timeout-minutes: 55
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
           STORAGE_EMULATOR_DEBUG: ${{ inputs.storage-emulator-debug && 'true' || '' }}
         run: |
-          TEST_COMMAND=$(cat <<'EOF'
-          cd "${GITHUB_WORKSPACE}/${PACKAGE_PATH}/example"
-          # flutter test on Apple simulators may exit 1 (e.g. "Failed to
-          # foreground app") even when every test passed - same behaviour the
-          # macOS job launders. Check the actual results to decide.
-          run_flutter_test() {
-            rm -f flutter_test_output.log
-            # File redirect, never capture (iOS spawns log streamers that hold
-            # a captured pipe open forever). The alarm ($1) bounds the known
-            # zero-output hang well below the step timeout.
-            perl -e 'alarm shift; exec @ARGV' "$1" \
-              flutter test "$TEST_TARGET" -d "$SIMULATOR" --timeout 10x --dart-define=CI=true > flutter_test_output.log 2>&1
-            FT_EXIT=$?
-            cat flutter_test_output.log
-          }
-          attempt_failed() {
-            { ! grep -Eq '[0-9]+ tests? passed' flutter_test_output.log && ! grep -Eq '[0-9]+ failed' flutter_test_output.log; } \
-              || grep -q "Unable to start the app on the device" flutter_test_output.log
-          }
-          set +e
-          # Three bounded attempts. The zero-output hang is in the tool
-          # process, not the app or the device: the simulator log shows the
-          # app up and serving network traffic while `flutter test` waits
-          # forever for the VM service URI its log reader missed. Retries are
-          # therefore the effective lever; the first alarm covers the cold
-          # build, the later attempts run against a warm build cache.
-          run_flutter_test 900
-          if attempt_failed; then
-            echo "Launch failure - retrying (attempt 2/3)."
-            echo "::group::Simulator log around the hang (Runner)"
-            perl -e 'alarm shift; exec @ARGV' 90 \
-              xcrun simctl spawn "$SIMULATOR" log show --last 16m --style compact \
-              --predicate 'process == "Runner" OR eventMessage CONTAINS "Runner"' 2>/dev/null | tail -80 || true
-            echo "::endgroup::"
-            run_flutter_test 600
-          fi
-          if attempt_failed; then
-            # Last resort: recycle the simulator too, in case the device is
-            # the wedged part after all.
-            echo "Launch failure - recycling the simulator and retrying (attempt 3/3)."
-            xcrun simctl shutdown "$SIMULATOR" 2>/dev/null || true
-            xcrun simctl erase "$SIMULATOR" 2>/dev/null || true
-            xcrun simctl boot "$SIMULATOR" 2>/dev/null || true
-            "${GITHUB_WORKSPACE}/.github/workflows/scripts/ensure-simulator-ready.sh" || true
-            run_flutter_test 600
-          fi
-          # Trust only the runner's own tally, parsed numerically. Substring
-          # checks are how '0 tests passed, 1 failed' once laundered into a
-          # green job.
-          PASSED=$(grep -Eo '[0-9]+ tests? passed' flutter_test_output.log | tail -1 | grep -Eo '^[0-9]+')
-          FAILED=$(grep -Eo '[0-9]+ failed' flutter_test_output.log | tail -1 | grep -Eo '^[0-9]+')
-          : "${PASSED:=0}"; : "${FAILED:=0}"
-          echo "Result tally: passed=$PASSED failed=$FAILED (flutter test exit $FT_EXIT)"
-          if [ "$FAILED" -gt 0 ] || [ "$PASSED" -eq 0 ]; then
-            exit 1
-          fi
-          if [ "$FT_EXIT" -ne 0 ]; then
-            echo "All $PASSED tests passed; tolerating flutter test exit $FT_EXIT (simulator foreground quirk)."
-          fi
-          exit 0
-          EOF
-          )
           # `emulators:exec` boots the suite, runs the command and tears the suite
-          # down, exiting with the command's exit code - the laundering above
-          # decides whether this step passes.
-          firebase emulators:exec --project flutterfire-e2e-tests "$TEST_COMMAND"
+          # down, exiting with the command's exit code.
+          firebase emulators:exec --project flutterfire-e2e-tests "cd ${GITHUB_WORKSPACE}/${PACKAGE_PATH}/example && ${GITHUB_WORKSPACE}/.github/workflows/scripts/flutter-test-ios-retry.sh"
       - name: 'E2E Tests'
         if: ${{ !inputs.use-firebase-emulators }}
         working-directory: ${{ inputs.package-path }}/example
-        # Fits one cold (15 min) and two warm (10 min) alarm-bounded test
-        # attempts plus one simulator recycle.
-        timeout-minutes: 45
+        # 900 + 90 + 600 + 660 + 600 = 47.5 min.
+        timeout-minutes: 55
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
-        run: |
-          # Same "exit 1 despite all tests passing" laundering as the
-          # emulator-tier step above and the macOS job.
-          run_flutter_test() {
-            rm -f flutter_test_output.log
-            # File redirect, never capture (iOS spawns log streamers that hold
-            # a captured pipe open forever). The alarm ($1) bounds the known
-            # zero-output hang well below the step timeout.
-            perl -e 'alarm shift; exec @ARGV' "$1" \
-              flutter test "$TEST_TARGET" -d "$SIMULATOR" --timeout 10x --dart-define=CI=true > flutter_test_output.log 2>&1
-            FT_EXIT=$?
-            cat flutter_test_output.log
-          }
-          attempt_failed() {
-            { ! grep -Eq '[0-9]+ tests? passed' flutter_test_output.log && ! grep -Eq '[0-9]+ failed' flutter_test_output.log; } \
-              || grep -q "Unable to start the app on the device" flutter_test_output.log
-          }
-          set +e
-          # Three bounded attempts. The zero-output hang is in the tool
-          # process, not the app or the device: the simulator log shows the
-          # app up and serving network traffic while `flutter test` waits
-          # forever for the VM service URI its log reader missed. Retries are
-          # therefore the effective lever; the first alarm covers the cold
-          # build, the later attempts run against a warm build cache.
-          run_flutter_test 900
-          if attempt_failed; then
-            echo "Launch failure - retrying (attempt 2/3)."
-            echo "::group::Simulator log around the hang (Runner)"
-            perl -e 'alarm shift; exec @ARGV' 90 \
-              xcrun simctl spawn "$SIMULATOR" log show --last 16m --style compact \
-              --predicate 'process == "Runner" OR eventMessage CONTAINS "Runner"' 2>/dev/null | tail -80 || true
-            echo "::endgroup::"
-            run_flutter_test 600
-          fi
-          if attempt_failed; then
-            # Last resort: recycle the simulator too, in case the device is
-            # the wedged part after all.
-            echo "Launch failure - recycling the simulator and retrying (attempt 3/3)."
-            xcrun simctl shutdown "$SIMULATOR" 2>/dev/null || true
-            xcrun simctl erase "$SIMULATOR" 2>/dev/null || true
-            xcrun simctl boot "$SIMULATOR" 2>/dev/null || true
-            "${GITHUB_WORKSPACE}/.github/workflows/scripts/ensure-simulator-ready.sh" || true
-            run_flutter_test 600
-          fi
-          # Trust only the runner's own tally, parsed numerically. Substring
-          # checks are how '0 tests passed, 1 failed' once laundered into a
-          # green job.
-          PASSED=$(grep -Eo '[0-9]+ tests? passed' flutter_test_output.log | tail -1 | grep -Eo '^[0-9]+')
-          FAILED=$(grep -Eo '[0-9]+ failed' flutter_test_output.log | tail -1 | grep -Eo '^[0-9]+')
-          : "${PASSED:=0}"; : "${FAILED:=0}"
-          echo "Result tally: passed=$PASSED failed=$FAILED (flutter test exit $FT_EXIT)"
-          if [ "$FAILED" -gt 0 ] || [ "$PASSED" -eq 0 ]; then
-            exit 1
-          fi
-          if [ "$FT_EXIT" -ne 0 ]; then
-            echo "All $PASSED tests passed; tolerating flutter test exit $FT_EXIT (simulator foreground quirk)."
-          fi
-          exit 0
+        run: ${GITHUB_WORKSPACE}/.github/workflows/scripts/flutter-test-ios-retry.sh
       - name: Dump crash reports
         # The recurring "Unable to start the app on the device" launch failures
         # give the Flutter tool nothing to print; simulator app crashes land in
