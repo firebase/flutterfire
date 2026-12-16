@@ -174,12 +174,10 @@ class FirebaseFirestoreWeb extends FirebaseFirestorePlatform {
       final firestore_interop.PersistentCacheSettings cacheSettings;
       if (tabManagerSetting is WebPersistentMultipleTabManager) {
         cacheSettings = firestore_interop.PersistentCacheSettings(
-          cacheSizeBytes: firestoreSettings.cacheSizeBytes?.toJS,
           tabManager: firestore_interop.persistentMultipleTabManager(),
         );
       } else if (tabManagerSetting is WebPersistentSingleTabManager) {
         cacheSettings = firestore_interop.PersistentCacheSettings(
-          cacheSizeBytes: firestoreSettings.cacheSizeBytes?.toJS,
           tabManager: firestore_interop.persistentSingleTabManager(
             firestore_interop.PersistentSingleTabManagerSettings(
               forceOwnership: tabManagerSetting.forceOwnership.toJS,
@@ -187,9 +185,11 @@ class FirebaseFirestoreWeb extends FirebaseFirestorePlatform {
           ),
         );
       } else {
-        cacheSettings = firestore_interop.PersistentCacheSettings(
-          cacheSizeBytes: firestoreSettings.cacheSizeBytes?.toJS,
-        );
+        cacheSettings = firestore_interop.PersistentCacheSettings();
+      }
+      final cacheSizeBytes = firestoreSettings.cacheSizeBytes;
+      if (cacheSizeBytes != null) {
+        cacheSettings.cacheSizeBytes = cacheSizeBytes.toJS;
       }
       localCache = firestore_interop.persistentLocalCache(cacheSettings);
     }
