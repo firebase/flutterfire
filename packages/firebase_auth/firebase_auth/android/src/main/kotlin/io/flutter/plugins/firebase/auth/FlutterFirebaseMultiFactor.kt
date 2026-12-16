@@ -20,8 +20,7 @@ class FlutterFirebaseMultiFactor : MultiFactorUserHostApi, MultiFactoResolverHos
     val currentUser =
         FlutterFirebaseAuthUser.getCurrentUserFromPigeon(app)
             ?: throw FirebaseNoSignedInUserException("No user is signed in")
-    val appMultiFactorUser = multiFactorUserMap.getOrPut(app.appName) { HashMap() }
-    return appMultiFactorUser.getOrPut(currentUser.uid) { currentUser.multiFactor }
+    return currentUser.multiFactor
   }
 
   override fun enrollPhone(
@@ -181,7 +180,6 @@ class FlutterFirebaseMultiFactor : MultiFactorUserHostApi, MultiFactoResolverHos
   }
 
   companion object {
-    val multiFactorUserMap: MutableMap<String, MutableMap<String, MultiFactor>> = HashMap()
     val multiFactorSessionMap: MutableMap<String, MultiFactorSession> = HashMap()
     val multiFactorResolverMap: MutableMap<String, MultiFactorResolver> = HashMap()
     val multiFactorAssertionMap: MutableMap<String, MultiFactorAssertion> = HashMap()
