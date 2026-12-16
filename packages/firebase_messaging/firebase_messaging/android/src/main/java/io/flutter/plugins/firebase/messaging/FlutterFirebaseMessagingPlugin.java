@@ -62,6 +62,17 @@ public class FlutterFirebaseMessagingPlugin
   @VisibleForTesting
   static final String INSTALLATION_ID_ENABLED_KEY = "firebase_messaging_installation_id_enabled";
 
+  // Guards the three cached token fields below.
+  private static final Object cachedTokenLock = new Object();
+  // The last FCM token this process has seen, or null when it has seen none.
+  private static String cachedToken;
+  // Whether loadCachedToken is reading the token from the SDK.
+  private static boolean loadingCachedToken;
+  // Whether cachedToken was set during that read, which makes the read's result out of date.
+  private static boolean cachedTokenSetWhileLoading;
+  // The installation ID manifest flag, read once. Null until it has been read.
+  private static volatile Boolean cachedInstallationIdEnabled;
+
   // Messages sent to Dart before it has set up its handler on the channel, e.g. the token or a
   // message received while the engine starts. Flutter only keeps one by default.
   private static final int CHANNEL_BUFFER_SIZE = 64;
@@ -131,6 +142,7 @@ public class FlutterFirebaseMessagingPlugin
   public void onAttachedToEngine(FlutterPluginBinding binding) {
     ContextHolder.setApplicationContext(binding.getApplicationContext());
     initInstance(binding.getBinaryMessenger());
+    loadCachedToken(/* onlyIfAutoInitEnabled= */ true);
   }
 
   @Override
@@ -176,6 +188,87 @@ public class FlutterFirebaseMessagingPlugin
     this.mainActivity = null;
   }
 
+  static void cacheToken(@Nullable String token) {
+    synchronized (cachedTokenLock) {
+      cachedToken = token;
+      cachedTokenSetWhileLoading = true;
+    }
+  }
+
+  @Nullable
+  private static String cachedToken() {
+    synchronized (cachedTokenLock) {
+      return cachedToken;
+    }
+  }
+
+  @VisibleForTesting
+  static void resetCachedTokenStateForTesting() {
+    synchronized (cachedTokenLock) {
+      cachedToken = null;
+      loadingCachedToken = false;
+      cachedTokenSetWhileLoading = true;
+    }
+    cachedInstallationIdEnabled = null;
+  }
+
+  @VisibleForTesting
+  static boolean isLoadingCachedTokenForTesting() {
+    synchronized (cachedTokenLock) {
+      return loadingCachedToken;
+    }
+  }
+
+  private boolean isInstallationIdEnabled() {
+    Boolean cached = cachedInstallationIdEnabled;
+    if (cached != null) {
+      return cached;
+    }
+    Context context = ContextHolder.getApplicationContext();
+    if (context == null) {
+      return false;
+    }
+    boolean enabled = installationIdEnabled(context);
+    cachedInstallationIdEnabled = enabled;
+    return enabled;
+  }
+
+  // Fills cachedToken from the SDK on another thread. Nobody waits for it. getToken() registers
+  // the app when no token is stored, so the read at engine start passes onlyIfAutoInitEnabled.
+  private void loadCachedToken(boolean onlyIfAutoInitEnabled) {
+    if (isInstallationIdEnabled()) {
+      return;
+    }
+    synchronized (cachedTokenLock) {
+      if (loadingCachedToken) {
+        return;
+      }
+      loadingCachedToken = true;
+      cachedTokenSetWhileLoading = false;
+    }
+    cachedThreadPool.execute(
+        () -> {
+          String token = null;
+          boolean tokenRead = false;
+          try {
+            FirebaseMessaging messaging = FirebaseMessaging.getInstance();
+            if (!onlyIfAutoInitEnabled || messaging.isAutoInitEnabled()) {
+              token = Tasks.await(messaging.getToken());
+              tokenRead = true;
+            }
+          } catch (Exception e) {
+            // No token yet. onNewToken fills it in when one arrives.
+          } finally {
+            synchronized (cachedTokenLock) {
+              if (tokenRead && !cachedTokenSetWhileLoading) {
+                cachedToken = token;
+              }
+              loadingCachedToken = false;
+            }
+          }
+        });
+  }
+
   private Task<Void> deleteToken() {
     TaskCompletionSource<Void> taskCompletionSource = new TaskCompletionSource<>();
 
@@ -183,6 +276,7 @@ public class FlutterFirebaseMessagingPlugin
         () -> {
           try {
             Tasks.await(FirebaseMessaging.getInstance().deleteToken());
+            cacheToken(null);
             taskCompletionSource.setResult(null);
           } catch (Exception e) {
             taskCompletionSource.setException(e);
@@ -199,6 +293,7 @@ public class FlutterFirebaseMessagingPlugin
         () -> {
           try {
             String token = Tasks.await(FirebaseMessaging.getInstance().getToken());
+            cacheToken(token);
             taskCompletionSource.setResult(
                 new HashMap<String, Object>() {
                   {
@@ -214,17 +309,20 @@ public class FlutterFirebaseMessagingPlugin
   }
 
   private Task<Map<String, Object>> getCachedToken() {
-    // An app that registers with the installation ID must not get a legacy token: fetching one
-    // creates a second registration, and FCM then rejects sends to the installation ID.
-    // Otherwise this is getToken(). The Messaging SDK has no public read that returns only a
-    // stored token, so the call waits for a registration when none is stored. It never asks for
-    // notification permission.
-    if (installationIdEnabled(ContextHolder.getApplicationContext())) {
-      Map<String, Object> noToken = new HashMap<>();
-      noToken.put("token", null);
-      return Tasks.forResult(noToken);
+    // Answers at once with the last token this process has seen, or null. When none has been
+    // seen, starts a read for later calls. With firebase_messaging_installation_id_enabled set,
+    // FirebaseMessaging.getToken() fails, so the answer is null and no read is started. Never
+    // asks for notification permission.
+    Map<String, Object> result = new HashMap<>();
+    if (isInstallationIdEnabled()) {
+      result.put("token", null);
+      return Tasks.forResult(result);
     }
-    return getToken();
+    if (cachedToken() == null) {
+      loadCachedToken(/* onlyIfAutoInitEnabled= */ false);
+    }
+    result.put("token", cachedToken());
+    return Tasks.forResult(result);
   }
 
   /** Whether the manifest enables the installation ID; a manifest that can't be read doesn't. */
@@ -238,10 +336,7 @@ public class FlutterFirebaseMessagingPlugin
           context
               .getPackageManager()
               .getApplicationInfo(context.getPackageName(), PackageManager.GET_META_DATA);
-      return info.metaData != null
-          && Boolean.TRUE.equals(
-              BackgroundHandlerStartDecision.manifestValue(
-                  info.metaData.get(INSTALLATION_ID_ENABLED_KEY)));
+      return info.metaData != null && info.metaData.getBoolean(INSTALLATION_ID_ENABLED_KEY, false);
     } catch (PackageManager.NameNotFoundException exception) {
       Log.w(
           TAG, "Could not read " + INSTALLATION_ID_ENABLED_KEY + " from the manifest.", exception);

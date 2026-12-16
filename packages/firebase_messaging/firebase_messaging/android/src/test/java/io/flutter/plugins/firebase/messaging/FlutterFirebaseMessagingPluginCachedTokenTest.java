@@ -4,6 +4,7 @@
 
 package io.flutter.plugins.firebase.messaging;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -34,11 +35,13 @@ public class FlutterFirebaseMessagingPluginCachedTokenTest {
   public void setUp() {
     context = RuntimeEnvironment.getApplication();
     ContextHolder.setApplicationContext(context);
+    FlutterFirebaseMessagingPlugin.resetCachedTokenStateForTesting();
   }
 
   @After
   public void tearDown() {
     setManifestValue(null);
+    FlutterFirebaseMessagingPlugin.resetCachedTokenStateForTesting();
     ContextHolder.setApplicationContext(null);
   }
 
@@ -50,10 +53,10 @@ public class FlutterFirebaseMessagingPluginCachedTokenTest {
   }
 
   @Test
-  public void installationIdIsEnabledWhenTheManifestSaysTrueAsAString() {
+  public void installationIdIsDisabledWhenTheManifestSaysTrueAsAString() {
     setManifestValue("true");
 
-    assertTrue(FlutterFirebaseMessagingPlugin.installationIdEnabled(context));
+    assertFalse(FlutterFirebaseMessagingPlugin.installationIdEnabled(context));
   }
 
   @Test
@@ -69,6 +72,11 @@ public class FlutterFirebaseMessagingPluginCachedTokenTest {
   }
 
   @Test
+  public void installationIdIsDisabledWhenContextIsNull() {
+    assertFalse(FlutterFirebaseMessagingPlugin.installationIdEnabled(null));
+  }
+
+  @Test
   public void installationIdIsDisabledWhenThePackageManagerCannotReadTheManifest() {
     setManifestValue(Boolean.TRUE);
     Shadows.shadowOf(context.getPackageManager()).removePackage(context.getPackageName());
@@ -77,19 +85,63 @@ public class FlutterFirebaseMessagingPluginCachedTokenTest {
   }
 
   @Test
-  public void getCachedTokenAnswersNoTokenWhenTheInstallationIdIsEnabled() {
-    setManifestValue(Boolean.TRUE);
-    RecordingResult result = new RecordingResult();
-
-    new FlutterFirebaseMessagingPlugin()
-        .onMethodCall(new MethodCall("Messaging#getCachedToken", null), result);
-    Shadows.shadowOf(Looper.getMainLooper()).idle();
+  public void getCachedTokenAnswersNullAtOnceWhenNoTokenIsRemembered() {
+    RecordingResult result = callGetCachedToken();
 
     assertNull(result.error);
     assertTrue(result.succeeded);
     Map<?, ?> answer = (Map<?, ?>) result.value;
     assertTrue(answer.containsKey("token"));
     assertNull(answer.get("token"));
+  }
+
+  @Test
+  public void getCachedTokenAnswersRememberedToken() {
+    FlutterFirebaseMessagingPlugin.cacheToken("fcm-token-1");
+
+    RecordingResult result = callGetCachedToken();
+
+    assertNull(result.error);
+    assertTrue(result.succeeded);
+    Map<?, ?> answer = (Map<?, ?>) result.value;
+    assertEquals("fcm-token-1", answer.get("token"));
+  }
+
+  @Test
+  public void getCachedTokenAnswersNullAfterTokenIsCleared() {
+    FlutterFirebaseMessagingPlugin.cacheToken("fcm-token-1");
+    FlutterFirebaseMessagingPlugin.cacheToken(null);
+
+    RecordingResult result = callGetCachedToken();
+
+    assertNull(result.error);
+    assertTrue(result.succeeded);
+    Map<?, ?> answer = (Map<?, ?>) result.value;
+    assertTrue(answer.containsKey("token"));
+    assertNull(answer.get("token"));
+  }
+
+  @Test
+  public void getCachedTokenAnswersNoTokenAndStartsNoReadWhenTheInstallationIdIsEnabled() {
+    setManifestValue(Boolean.TRUE);
+    FlutterFirebaseMessagingPlugin.cacheToken("fcm-token-1");
+
+    RecordingResult result = callGetCachedToken();
+
+    assertNull(result.error);
+    assertTrue(result.succeeded);
+    Map<?, ?> answer = (Map<?, ?>) result.value;
+    assertTrue(answer.containsKey("token"));
+    assertNull(answer.get("token"));
+    assertFalse(FlutterFirebaseMessagingPlugin.isLoadingCachedTokenForTesting());
+  }
+
+  private RecordingResult callGetCachedToken() {
+    RecordingResult result = new RecordingResult();
+    new FlutterFirebaseMessagingPlugin()
+        .onMethodCall(new MethodCall("Messaging#getCachedToken", null), result);
+    Shadows.shadowOf(Looper.getMainLooper()).idle();
+    return result;
   }
 
   private void setManifestValue(Object value) {
