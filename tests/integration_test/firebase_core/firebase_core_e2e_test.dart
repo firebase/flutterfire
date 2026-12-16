@@ -6,6 +6,7 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart';
+import 'package:firebase_messaging_platform_interface/firebase_messaging_platform_interface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -224,6 +225,25 @@ void main() {
             expect(token, isNull);
           }
         }, skip: !kIsWeb && defaultTargetPlatform == TargetPlatform.windows);
+
+        test(
+          'platform getCachedToken completes without throwing',
+          () async {
+            final token = await FirebaseMessagingPlatform.getCachedTokenForApp(
+              defaultApp,
+            );
+
+            expect(token, anyOf(isNull, isA<String>()));
+            if (defaultTargetPlatform == TargetPlatform.android) {
+              expect(token, isNull);
+            }
+          },
+          skip:
+              kIsWeb ||
+              (defaultTargetPlatform != TargetPlatform.android &&
+                  defaultTargetPlatform != TargetPlatform.iOS &&
+                  defaultTargetPlatform != TargetPlatform.macOS),
+        );
       });
     });
   });

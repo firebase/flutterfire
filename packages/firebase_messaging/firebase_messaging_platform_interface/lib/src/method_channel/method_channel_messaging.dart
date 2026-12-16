@@ -373,7 +373,7 @@ class MethodChannelFirebaseMessaging extends FirebaseMessagingPlatform {
     // No APNs check: a missing APNs token just means no FCM token is cached.
     try {
       Map<String, String?>? data = await channel
-          .invokeMapMethod<String, String>('Messaging#getCachedToken', {
+          .invokeMapMethod<String, String?>('Messaging#getCachedToken', {
             'appName': app.name,
           });
 

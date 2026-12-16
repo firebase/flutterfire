@@ -492,6 +492,60 @@ void main() {
         ),
       ]);
     });
+
+    test(
+      'getCachedToken returns null when platform answers null token',
+      () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(MethodChannelFirebaseMessaging.channel, (
+              call,
+            ) async {
+              log.add(call);
+              if (call.method == 'Messaging#getCachedToken') {
+                return <String, String?>{'token': null};
+              }
+              return <String, dynamic>{};
+            });
+
+        final token = await messaging.getCachedToken();
+
+        expect(token, isNull);
+        expect(log, <Matcher>[
+          isMethodCall(
+            'Messaging#getCachedToken',
+            arguments: <String, dynamic>{'appName': defaultFirebaseAppName},
+          ),
+        ]);
+      },
+    );
+
+    test(
+      'getCachedToken throws FirebaseException on PlatformException',
+      () async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(MethodChannelFirebaseMessaging.channel, (
+              call,
+            ) async {
+              log.add(call);
+              if (call.method == 'Messaging#getCachedToken') {
+                throw PlatformException(
+                  code: 'unknown',
+                  message: 'failed to read token',
+                );
+              }
+              return <String, dynamic>{};
+            });
+
+        await expectLater(
+          messaging.getCachedToken(),
+          throwsA(
+            isA<FirebaseException>()
+                .having((e) => e.plugin, 'plugin', 'firebase_messaging')
+                .having((e) => e.code, 'code', 'unknown'),
+          ),
+        );
+      },
+    );
   });
 }
 

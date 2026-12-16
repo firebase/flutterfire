@@ -89,13 +89,15 @@ abstract interface class MessagingTokenProvider implements FirebaseService {
   ///
   /// Returns `null` in each of these cases:
   ///
+  /// * No token is stored.
   /// * The token cannot be read.
   /// * The app is not the default app.
-  /// * On Android, the manifest sets
-  ///   `firebase_messaging_installation_id_enabled`.
+  /// * The app sets `firebase_messaging_installation_id_enabled` on Android
+  ///   or `FirebaseMessagingInstallationIdEnabled` on Apple platforms.
   /// * On web, notification permission has not been granted.
   ///
-  /// On Android and web, a token is fetched when none is stored. On Apple
-  /// platforms, only a stored token is returned.
+  /// On Android and Apple platforms, when no token is stored the call returns
+  /// `null` without waiting and starts fetching one for later calls. On web,
+  /// it fetches a token and waits for it.
   Future<String?> getFcmToken();
 }

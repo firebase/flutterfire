@@ -39,13 +39,10 @@ class FirebaseMessagingTokenProvider implements MessagingTokenProvider {
       return null;
     }
     try {
-      // Uses the platform instance directly: the FirebaseMessaging.instance
-      // getter also reports the foreground-message state to the platform.
-      // The read does not depend on the plugin constants.
-      return await FirebaseMessagingPlatform.instanceFor(
-        app: app,
-        pluginConstants: const {},
-      ).getCachedToken();
+      // Reads without initializing FirebaseMessagingPlatform.instance, so the
+      // channel handler is not installed before the app subscribes and
+      // background isolates can still read the token.
+      return await FirebaseMessagingPlatform.getCachedTokenForApp(app);
     } catch (_) {
       // A failed read is reported as no token.
       return null;

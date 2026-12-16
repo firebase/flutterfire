@@ -71,6 +71,19 @@ abstract class FirebaseMessagingPlatform extends PlatformInterface {
     }
   }
 
+  /// Returns the cached FCM registration token for [app] without initializing
+  /// the default platform instance or installing its method channel handler.
+  ///
+  /// Uses [FirebaseMessagingPlatform.instance] when one has already been set.
+  /// Otherwise calls the method-channel implementation for [app] directly.
+  static Future<String?> getCachedTokenForApp(FirebaseApp app) {
+    final existing = _instance;
+    if (existing != null) {
+      return existing.delegateFor(app: app).setInitialValues().getCachedToken();
+    }
+    return MethodChannelFirebaseMessaging(app: app).getCachedToken();
+  }
+
   /// Sets the [FirebaseMessagingPlatform.instance]
   static set instance(FirebaseMessagingPlatform instance) {
     PlatformInterface.verify(instance, _token);
@@ -186,13 +199,16 @@ abstract class FirebaseMessagingPlatform extends PlatformInterface {
   /// Returns the FCM registration token without asking for notification
   /// permission, or `null` when there is none to return.
   ///
-  /// On Apple platforms, returns only a token that is already stored.
+  /// Returns `null` in each of these cases:
   ///
-  /// On Android, fetches a token when none is stored. Returns `null` when the
-  /// manifest sets `firebase_messaging_installation_id_enabled`.
+  /// * No token is stored.
+  /// * The app sets `firebase_messaging_installation_id_enabled` on Android
+  ///   or `FirebaseMessagingInstallationIdEnabled` on Apple platforms.
+  /// * On web, notification permission has not been granted.
   ///
-  /// On web, returns `null` unless notification permission is already
-  /// granted, and fetches a token when none is stored.
+  /// On Android and Apple platforms, when no token is stored the call returns
+  /// `null` without waiting and starts fetching one for later calls. On web,
+  /// it fetches a token and waits for it.
   Future<String?> getCachedToken() {
     throw UnimplementedError('getCachedToken() is not implemented');
   }
