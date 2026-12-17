@@ -287,5 +287,70 @@ void main() {
         );
       },
     );
+    http.Client streamingClient(List<Map<String, Object?>> chunks) {
+      return MockClient((request) async {
+        final payload = chunks
+            .map((chunk) => 'data: ${jsonEncode(chunk)}\n\n')
+            .join();
+        return http.Response.fromStream(
+          http.StreamedResponse(
+            Stream.value(utf8.encode(payload)),
+            200,
+            headers: {'content-type': 'text/event-stream'},
+          ),
+        );
+      });
+    }
+
+    test('chat ignores a blocked prompt when streaming', () async {
+      final model = createModel(
+        streamingClient([
+          {
+            'promptFeedback': {'blockReason': 'SAFETY', 'safetyRatings': []},
+          },
+        ]),
+      );
+      final chat = model.startChat(
+        templateId,
+        inputs: {'prompt': 'Some prompt'},
+      );
+
+      final received = await chat
+          .sendMessageStream(Content.text('Some prompt'))
+          .toList();
+
+      expect(received, hasLength(1));
+      expect(received.single.candidates, isEmpty);
+      expect(chat.history, isEmpty);
+    });
+
+    test('chat skips streamed chunks without a candidate in history', () async {
+      final model = createModel(
+        streamingClient([
+          _arbitraryGenerateContentResponse,
+          {
+            'usageMetadata': {
+              'promptTokenCount': 2,
+              'candidatesTokenCount': 2,
+              'totalTokenCount': 4,
+            },
+          },
+        ]),
+      );
+      final chat = model.startChat(
+        templateId,
+        inputs: {'prompt': 'Some prompt'},
+      );
+
+      await chat.sendMessageStream(Content.text('Some prompt')).drain<void>();
+
+      final history = chat.history.toList();
+      expect(history, hasLength(2));
+      expect(history[0].parts.whereType<TextPart>().single.text, 'Some prompt');
+      expect(
+        history[1].parts.whereType<TextPart>().single.text,
+        'Some response',
+      );
+    });
   });
 }
