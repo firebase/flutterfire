@@ -167,6 +167,12 @@ public class FirebaseFunctionsPlugin: NSObject, FLTFirebasePluginProtocol, Flutt
       if let details = nsError.userInfo["details"] {
         additionalDetails["additionalData"] = details
       }
+    } else if nsError.domain == NSURLErrorDomain, nsError.code != NSURLErrorCancelled {
+      // The SDK passes transport errors through unwrapped (only timeouts become
+      // deadline-exceeded). Report them as unavailable, as Android does for
+      // network IOExceptions, so apps can tell a lost connection from a server
+      // error without parsing the localized message.
+      errorCode = "unavailable"
     }
 
     additionalDetails["code"] = errorCode
