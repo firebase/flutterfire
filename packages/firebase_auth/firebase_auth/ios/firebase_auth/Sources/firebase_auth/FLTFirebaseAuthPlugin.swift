@@ -53,6 +53,14 @@ public class FLTFirebaseAuthPlugin: NSObject, FlutterPlugin, FLTFirebasePluginPr
 
   static var credentialsMap: [NSNumber: AuthCredential] = [:]
 
+  // `OAuthProvider.getCredentialWith` is not an ObjC method, so the iOS
+  // integration test cannot swizzle it. The test sets this, and provider
+  // sign-in returns it instead of opening the web flow.
+  #if DEBUG && os(iOS)
+    static var providerSignInTestError: NSError?
+    var providerSignInTestChannel: FlutterMethodChannel?
+  #endif
+
   init(messenger: FlutterBinaryMessenger) {
     self.messenger = messenger
     super.init()
@@ -85,6 +93,31 @@ public class FLTFirebaseAuthPlugin: NSObject, FlutterPlugin, FLTFirebasePluginPr
     MultiFactoResolverHostApiSetup.setUp(binaryMessenger: binaryMessenger, api: instance)
     MultiFactorTotpHostApiSetup.setUp(binaryMessenger: binaryMessenger, api: instance)
     MultiFactorTotpSecretHostApiSetup.setUp(binaryMessenger: binaryMessenger, api: instance)
+    #if DEBUG && os(iOS)
+      let providerSignInTestChannel = FlutterMethodChannel(
+        name: "plugins.flutter.io/firebase_auth/provider_sign_in_test",
+        binaryMessenger: binaryMessenger)
+      instance.providerSignInTestChannel = providerSignInTestChannel
+      providerSignInTestChannel.setMethodCallHandler { call, result in
+        switch call.method {
+        case "stubUserDisabled":
+          Self.providerSignInTestError = NSError(
+            domain: AuthErrorDomain,
+            code: AuthErrorCode.userDisabled.rawValue,
+            userInfo: [
+              AuthErrorUserInfoNameKey: "ERROR_USER_DISABLED",
+              NSLocalizedDescriptionKey:
+                "The user account has been disabled by an administrator.",
+            ])
+          result(nil)
+        case "clear":
+          Self.providerSignInTestError = nil
+          result(nil)
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+    #endif
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -103,6 +136,9 @@ public class FLTFirebaseAuthPlugin: NSObject, FlutterPlugin, FLTFirebasePluginPr
 
   func cleanup(completion: (() -> Void)?) {
     Self.credentialsMap.removeAll()
+    #if DEBUG && os(iOS)
+      Self.providerSignInTestError = nil
+    #endif
     for channel in eventChannels.values {
       channel.setStreamHandler(nil)
     }
@@ -326,53 +362,25 @@ public class FLTFirebaseAuthPlugin: NSObject, FlutterPlugin, FLTFirebasePluginPr
       return
     }
     guard let credentials else { return }
-    auth.signIn(with: credentials) { authResult, error in
-      if let error {
-        let nsError = error as NSError
-        let userInfo = nsError.userInfo
-        let underlyingError = userInfo[NSUnderlyingErrorKey] as? NSError
-        let firebaseDictionary =
-          underlyingError?.userInfo["FIRAuthErrorUserInfoDeserializedResponseKey"] as? [String: Any]
-        let errorCode = userInfo[AuthErrorUserInfoNameKey] as? String
-
-        if firebaseDictionary == nil, let errorCode {
-          if errorCode == "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" {
-            completion(.failure(AuthErrors.convertToFlutterError(error)))
-            return
-          }
-          var mutableUserInfo = userInfo
-          mutableUserInfo.removeValue(forKey: AuthErrorUserInfoUpdatedCredentialKey)
-          completion(
-            .failure(
-              FlutterError(
-                code: "sign-in-failed",
-                message: userInfo[NSLocalizedDescriptionKey] as? String,
-                details: mutableUserInfo
-              )))
-        } else if let message = firebaseDictionary?["message"] {
-          completion(
-            .failure(
-              FlutterError(
-                code: "sign-in-failed",
-                message: nsError.localizedDescription,
-                details: message
-              )))
-        } else {
-          completion(
-            .failure(
-              FlutterError(
-                code: "sign-in-failed",
-                message: nsError.localizedDescription,
-                details: userInfo
-              )))
-        }
-      } else if let authResult {
-        completion(
-          .success(
-            PigeonParser.getPigeonUserCredentialFromAuthResult(
-              authResult, authorizationCode: nil)))
-      }
+    signInWithCredentialForProvider(auth: auth, credentials: credentials) { authResult, error in
+      self.completeUserCredential(
+        app: app, authResult: authResult, error: error, completion: completion)
     }
+  }
+
+  func signInWithCredentialForProvider(
+    auth: Auth,
+    credentials: AuthCredential,
+    completion: @escaping (AuthDataResult?, Error?) -> Void
+  ) {
+    #if DEBUG && os(iOS)
+      if let error = Self.providerSignInTestError {
+        Self.providerSignInTestError = nil
+        completion(nil, error)
+        return
+      }
+    #endif
+    auth.signIn(with: credentials, completion: completion)
   }
 
   func finishAppleSignInRequest(_ error: Error) {
@@ -1002,6 +1010,17 @@ public class FLTFirebaseAuthPlugin: NSObject, FlutterPlugin, FLTFirebasePluginPr
         }
         authProvider?.customParameters = converted
       }
+      #if DEBUG
+        if Self.providerSignInTestError != nil {
+          let credential = OAuthProvider.credential(
+            providerID: .custom(signInProvider.providerId),
+            idToken: "test-id-token",
+            accessToken: "test-access-token")
+          handleAppleAuthResult(
+            app: app, auth: auth, credentials: credential, error: nil, completion: completion)
+          return
+        }
+      #endif
       authProvider?.getCredentialWith(nil) { credential, error in
         self.handleAppleAuthResult(
           app: app, auth: auth, credentials: credential, error: error, completion: completion)
