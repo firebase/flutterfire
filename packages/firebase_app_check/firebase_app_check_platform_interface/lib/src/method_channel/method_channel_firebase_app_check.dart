@@ -72,6 +72,35 @@ class MethodChannelFirebaseAppCheck extends FirebaseAppCheckPlatform {
   /// then initialized via the [delegateFor] method.
   MethodChannelFirebaseAppCheck._() : super(appInstance: null);
 
+  /// Returns the App Check token of [app].
+  ///
+  /// Asks the native plugin directly, without creating a
+  /// [MethodChannelFirebaseAppCheck] for [app].
+  static Future<String?> getTokenForApp(
+    FirebaseApp app,
+    bool forceRefresh,
+  ) async {
+    try {
+      return await FirebaseAppCheckHostApi().getToken(app.name, forceRefresh);
+    } on PlatformException catch (e, s) {
+      convertPlatformException(e, s);
+    }
+  }
+
+  /// Returns a limited-use App Check token of [app].
+  ///
+  /// Asks the native plugin directly, without creating a
+  /// [MethodChannelFirebaseAppCheck] for [app].
+  static Future<String> getLimitedUseTokenForApp(FirebaseApp app) async {
+    try {
+      return await FirebaseAppCheckHostApi().getLimitedUseAppCheckToken(
+        app.name,
+      );
+    } on PlatformException catch (e, s) {
+      convertPlatformException(e, s);
+    }
+  }
+
   @override
   FirebaseAppCheckPlatform delegateFor({required FirebaseApp app}) {
     return _methodChannelFirebaseAppCheckInstances.putIfAbsent(app.name, () {

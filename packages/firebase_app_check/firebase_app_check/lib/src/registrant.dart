@@ -3,6 +3,8 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_app_check_platform_interface/firebase_app_check_platform_interface.dart'
+    show FirebaseAppCheckPlatform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart'
     show AppCheckTokenProvider, registerFirebaseServiceFactory;
@@ -26,25 +28,32 @@ class FirebaseAppCheckRegistrant {
 
 /// The [AppCheckTokenProvider] backed by [FirebaseAppCheck].
 ///
-/// Each member forwards to the [FirebaseAppCheck] member of the same name, so
-/// it returns and throws what that member does.
+/// Each member returns and throws what the [FirebaseAppCheck] member of the
+/// same name does.
 class FirebaseAppCheckTokenProvider implements AppCheckTokenProvider {
   /// Creates the provider for [app].
   FirebaseAppCheckTokenProvider(this.app);
 
-  /// The app whose [FirebaseAppCheck] instance supplies the token.
+  /// The app whose App Check tokens this provides.
   final FirebaseApp app;
 
   // Creates and registers the app's FirebaseAppCheck instance when the app
   // has not done so yet.
   FirebaseAppCheck get _appCheck => FirebaseAppCheck.instanceFor(app: app);
 
+  // Asks the native plugin for the token instead of going through
+  // FirebaseAppCheck. Creating the FirebaseAppCheck instance subscribes to
+  // native events, which a background isolate cannot receive: Flutter raises
+  // an uncaught error there, and the app can abort. A single request and
+  // reply needs no subscription, so it works in every isolate.
   @override
-  Future<String?> getToken([bool? forceRefresh]) async =>
-      _appCheck.getToken(forceRefresh);
+  Future<String?> getToken([bool? forceRefresh]) =>
+      FirebaseAppCheckPlatform.getTokenForApp(app, forceRefresh ?? false);
 
+  // Asks the native plugin directly, for the same reason as getToken.
   @override
-  Future<String> getLimitedUseToken() async => _appCheck.getLimitedUseToken();
+  Future<String> getLimitedUseToken() =>
+      FirebaseAppCheckPlatform.getLimitedUseTokenForApp(app);
 
   @override
   Stream<String?> get onTokenChange => _appCheck.onTokenChange;

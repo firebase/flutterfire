@@ -51,6 +51,32 @@ abstract class FirebaseAppCheckPlatform extends PlatformInterface {
     _instance = instance;
   }
 
+  /// Returns the App Check token of [app], or `null` when App Check has
+  /// none.
+  ///
+  /// When [forceRefresh] is `true`, fetches a new token even if the cached
+  /// one has not expired.
+  ///
+  /// Asks the native plugin directly and creates no
+  /// [FirebaseAppCheckPlatform] instance, so it also works in a background
+  /// isolate.
+  ///
+  /// Throws a [FirebaseException] when the token cannot be fetched.
+  static Future<String?> getTokenForApp(FirebaseApp app, bool forceRefresh) {
+    return MethodChannelFirebaseAppCheck.getTokenForApp(app, forceRefresh);
+  }
+
+  /// Returns a limited-use App Check token of [app].
+  ///
+  /// Asks the native plugin directly and creates no
+  /// [FirebaseAppCheckPlatform] instance, so it also works in a background
+  /// isolate.
+  ///
+  /// Throws a [FirebaseException] when the token cannot be fetched.
+  static Future<String> getLimitedUseTokenForApp(FirebaseApp app) {
+    return MethodChannelFirebaseAppCheck.getLimitedUseTokenForApp(app);
+  }
+
   /// Activates the Firebase App Check service.
   ///
   /// ## Platform Configuration

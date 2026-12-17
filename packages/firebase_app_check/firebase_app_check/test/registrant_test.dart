@@ -6,12 +6,29 @@ import 'dart:async';
 
 import 'package:firebase_app_check/src/registrant.dart';
 import 'package:firebase_app_check_platform_interface/firebase_app_check_platform_interface.dart';
+// ignore: implementation_imports
+import 'package:firebase_app_check_platform_interface/src/pigeon/messages.pigeon.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart'
     show AppCheckTokenProvider;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import './mock.dart';
+
+// The native calls behind getToken and getLimitedUseToken.
+const _getToken =
+    'dev.flutter.pigeon.firebase_app_check_platform_interface.FirebaseAppCheckHostApi.getToken';
+const _getLimitedUseToken =
+    'dev.flutter.pigeon.firebase_app_check_platform_interface.FirebaseAppCheckHostApi.getLimitedUseAppCheckToken';
+const _codec = FirebaseAppCheckHostApi.pigeonChannelCodec;
+
+// A native error, as Pigeon sends it.
+List<Object?> _nativeError(String code, [String? message]) => [
+  code,
+  message,
+  null,
+];
 
 void main() {
   setupFirebaseAppCheckMocks();
@@ -30,6 +47,37 @@ void main() {
   );
 
   tearDown(() => platform.close());
+
+  // What native answers to the two token calls, and the calls it received.
+  late List<Object?> nativeReply;
+  final nativeCalls = <String>[];
+
+  setUp(() {
+    nativeReply = [null];
+    nativeCalls.clear();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMessageHandler(_getToken, (ByteData? message) async {
+      final [appName, forceRefresh] =
+          _codec.decodeMessage(message)! as List<Object?>;
+      nativeCalls.add('getToken($appName, $forceRefresh)');
+      return _codec.encodeMessage(nativeReply);
+    });
+    messenger.setMockMessageHandler(_getLimitedUseToken, (
+      ByteData? message,
+    ) async {
+      final [appName] = _codec.decodeMessage(message)! as List<Object?>;
+      nativeCalls.add('getLimitedUseToken($appName)');
+      return _codec.encodeMessage(nativeReply);
+    });
+  });
+
+  tearDown(() {
+    for (final channel in [_getToken, _getLimitedUseToken]) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMessageHandler(channel, null);
+    }
+  });
 
   Future<FirebaseApp> newApp() => Firebase.initializeApp(
     name: 'token-provider-${appCount++}',
@@ -51,7 +99,8 @@ void main() {
 
         expect(provider, isA<FirebaseAppCheckTokenProvider>());
         expect(app.getService<AppCheckTokenProvider>(), same(provider));
-        expect(platform.requests, isEmpty);
+        expect(nativeCalls, isEmpty);
+        expect(platform.delegates, 0);
       },
     );
   });
@@ -60,12 +109,12 @@ void main() {
     group('getToken', () {
       test('is the App Check token', () async {
         final app = await newApp();
-        platform.token = 'app-check-token';
+        nativeReply = ['app-check-token'];
 
         final token = await FirebaseAppCheckTokenProvider(app).getToken();
 
         expect(token, 'app-check-token');
-        expect(platform.requests, ['getToken(false)']);
+        expect(nativeCalls, ['getToken(${app.name}, false)']);
       });
 
       test('is null when App Check has no token', () async {
@@ -76,27 +125,26 @@ void main() {
 
       test('passes forceRefresh through', () async {
         final app = await newApp();
-        platform.token = 'fresh-token';
+        nativeReply = ['fresh-token'];
 
         final token = await FirebaseAppCheckTokenProvider(app).getToken(true);
 
         expect(token, 'fresh-token');
-        expect(platform.requests, ['getToken(true)']);
+        expect(nativeCalls, ['getToken(${app.name}, true)']);
       });
 
       test("propagates App Check's exception before activate()", () async {
         final app = await newApp();
-        platform.error = FirebaseException(
-          plugin: 'firebase_app_check',
-          code: 'no-provider',
-          message: 'No AppCheckProvider installed.',
+        nativeReply = _nativeError(
+          'firebase_app_check',
+          'No AppCheckProvider installed.',
         );
 
         await expectLater(
           FirebaseAppCheckTokenProvider(app).getToken(),
           throwsA(
             isA<FirebaseException>()
-                .having((e) => e.code, 'code', 'no-provider')
+                .having((e) => e.plugin, 'plugin', 'firebase_app_check')
                 .having(
                   (e) => e.message,
                   'message',
@@ -105,32 +153,41 @@ void main() {
           ),
         );
       });
+
+      test('does not create the FirebaseAppCheck instance', () async {
+        final app = await newApp();
+        nativeReply = ['app-check-token'];
+
+        await FirebaseAppCheckTokenProvider(app).getToken();
+
+        expect(platform.delegates, 0);
+      });
     });
 
     group('getLimitedUseToken', () {
       test('is a limited-use token', () async {
         final app = await newApp();
-        platform.limitedUseToken = 'limited-use-token';
+        nativeReply = ['limited-use-token'];
 
         final token = await FirebaseAppCheckTokenProvider(
           app,
         ).getLimitedUseToken();
 
         expect(token, 'limited-use-token');
-        expect(platform.requests, ['getLimitedUseToken()']);
+        expect(nativeCalls, ['getLimitedUseToken(${app.name})']);
+        expect(platform.delegates, 0);
       });
 
       test("propagates App Check's exception", () async {
         final app = await newApp();
-        platform.error = FirebaseException(
-          plugin: 'firebase_app_check',
-          code: 'unknown',
-        );
+        nativeReply = _nativeError('firebase_app_check', 'Too many attempts.');
 
         await expectLater(
           FirebaseAppCheckTokenProvider(app).getLimitedUseToken(),
           throwsA(
-            isA<FirebaseException>().having((e) => e.code, 'code', 'unknown'),
+            isA<FirebaseException>()
+                .having((e) => e.plugin, 'plugin', 'firebase_app_check')
+                .having((e) => e.message, 'message', 'Too many attempts.'),
           ),
         );
       });
@@ -157,37 +214,20 @@ void main() {
 class _FakeFirebaseAppCheckPlatform extends FirebaseAppCheckPlatform {
   _FakeFirebaseAppCheckPlatform() : super();
 
-  String? token;
-  String limitedUseToken = '';
-  Object? error;
-  final List<String> requests = [];
+  // How many times an instance was asked for.
+  int delegates = 0;
 
   @override
-  FirebaseAppCheckPlatform delegateFor({required FirebaseApp app}) => this;
+  FirebaseAppCheckPlatform delegateFor({required FirebaseApp app}) {
+    delegates++;
+    return this;
+  }
 
   @override
   Future<void> dispose() async {}
 
   @override
   FirebaseAppCheckPlatform setInitialValues() => this;
-
-  @override
-  Future<String?> getToken(bool forceRefresh) async {
-    requests.add('getToken($forceRefresh)');
-    if (error case final error?) {
-      throw error;
-    }
-    return token;
-  }
-
-  @override
-  Future<String> getLimitedUseToken() async {
-    requests.add('getLimitedUseToken()');
-    if (error case final error?) {
-      throw error;
-    }
-    return limitedUseToken;
-  }
 
   final tokenChanges = StreamController<String?>.broadcast();
 
