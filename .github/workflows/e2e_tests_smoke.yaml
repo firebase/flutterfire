@@ -89,7 +89,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Gradle cache
-        uses: gradle/actions/setup-gradle@90ddb51e90a5fd9ba75f40cf85156b7b41bf76a3
+        uses: gradle/actions/setup-gradle@c0152e9a6b68fc2b5c1f256331f2e8f82b68ad62
       - name: Prepare AVD home on /mnt
         # GitHub-hosted runners mount a ~74GB volume at /mnt. Create it before AVD cache
         # restore and android-emulator-runner (avdmanager needs the space at create time).
@@ -193,7 +193,7 @@ jobs:
           node: 'false'
           bootstrap-scope: 'tests'
       - name: Gradle cache
-        uses: gradle/actions/setup-gradle@90ddb51e90a5fd9ba75f40cf85156b7b41bf76a3
+        uses: gradle/actions/setup-gradle@c0152e9a6b68fc2b5c1f256331f2e8f82b68ad62
       - name: 'Build tests app with AGP 9'
         timeout-minutes: 25
         run: bash ./.github/workflows/scripts/agp9-compatibility.sh
@@ -214,7 +214,7 @@ jobs:
       - name: Enable Swift Package Manager
         # tests/pubspec.yaml also pins this; there is no Podfile.
         run: flutter config --enable-swift-package-manager
-      - uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d
+      - uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168
         name: Xcode Compile Cache
         with:
           # Distinct from the macOS job's key: both run on xcode-27, so a shared
@@ -330,7 +330,7 @@ jobs:
       - name: Enable Swift Package Manager
         # tests/pubspec.yaml also pins this; there is no Podfile.
         run: flutter config --enable-swift-package-manager
-      - uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d
+      - uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168
         name: Xcode Compile Cache
         with:
           # Distinct from the iOS job's key: both run on xcode-27, so a shared

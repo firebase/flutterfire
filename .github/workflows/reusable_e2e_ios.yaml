@@ -133,7 +133,7 @@ jobs:
         # Every plugin the example depends on ships a Package.swift, so the
         # whole app resolves under SPM. The example's pubspec also pins this.
         run: flutter config --enable-swift-package-manager
-      - uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d
+      - uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168
         name: Xcode Compile Cache
         with:
           # Distinct from every other xcode-27 job's key, otherwise the workflows
