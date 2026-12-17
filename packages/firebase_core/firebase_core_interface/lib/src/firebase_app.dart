@@ -29,8 +29,10 @@ class FirebaseApp {
   Future<void> delete() async {
     final registry = _registries[name];
     if (registry != null) {
+      // A copy, because a dispose callback can look up a service that is
+      // created on demand, which adds to the registry.
       await Future.wait(
-        registry.values.map((service) {
+        registry.values.toList().map((service) {
           return service.dispose().catchError((_) {});
         }),
       );
@@ -97,14 +99,54 @@ class FirebaseApp {
     );
   }
 
-  /// Returns a registered service instance for this app.
+  /// Returns the service registered for this app as [T].
+  ///
+  /// When none is registered, creates one from the factory registered with
+  /// [registerFirebaseServiceFactory]. Returns `null` when there is no
+  /// factory either.
   T? getService<T extends FirebaseService>() {
-    return _registries[name]?[T]?.service as T?;
+    final registered = _registries[name]?[T]?.service;
+    if (registered != null) {
+      return registered as T;
+    }
+    final factory = _serviceFactories[T];
+    if (factory == null) {
+      return null;
+    }
+    final service = factory.create(this) as T;
+    final registry = _registries.putIfAbsent(name, () => {});
+    registry[T] = _RegisteredFirebaseService(
+      service,
+      factory.disposer(service),
+    );
+    return service;
   }
 }
 
 /// A marker interface for Firebase services that can be registered in [FirebaseApp].
 abstract class FirebaseService {}
+
+final Map<Type, _FirebaseServiceFactory> _serviceFactories = {};
+
+/// Registers a factory that creates the [T] service of a [FirebaseApp] on
+/// demand.
+///
+/// [create] runs the first time [FirebaseApp.getService] is called for [T] on
+/// an app that has no [T] registered. The result is kept for that app, so
+/// later lookups return the same instance, and [dispose] is called with it
+/// when the app is deleted.
+///
+/// A service registered with [FirebaseApp.registerService] takes precedence
+/// over the factory.
+///
+/// Can be called before any [FirebaseApp] exists. Intended for Firebase
+/// packages, not for app code.
+void registerFirebaseServiceFactory<T extends FirebaseService>(
+  T Function(FirebaseApp app) create, {
+  Future<void> Function(T service)? dispose,
+}) {
+  _serviceFactories[T] = _FirebaseServiceFactory<T>(create, dispose);
+}
 
 class _RegisteredFirebaseService {
   _RegisteredFirebaseService(this.service, this._dispose);
@@ -114,5 +156,19 @@ class _RegisteredFirebaseService {
 
   Future<void> dispose() async {
     await _dispose?.call();
+  }
+}
+
+class _FirebaseServiceFactory<T extends FirebaseService> {
+  _FirebaseServiceFactory(this.create, this._dispose);
+
+  final T Function(FirebaseApp app) create;
+  final Future<void> Function(T service)? _dispose;
+
+  /// The dispose callback bound to [service], or `null` when the factory has
+  /// none.
+  Future<void> Function()? disposer(FirebaseService service) {
+    final dispose = _dispose;
+    return dispose == null ? null : () => dispose(service as T);
   }
 }

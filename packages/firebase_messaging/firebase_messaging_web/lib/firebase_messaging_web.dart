@@ -5,8 +5,11 @@
 
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart'
+    show MessagingTokenProvider, registerFirebaseServiceFactory;
 import 'package:firebase_core_web/firebase_core_web.dart';
 import 'package:firebase_core_web/firebase_core_web_interop.dart'
     as core_interop;
@@ -19,6 +22,7 @@ import 'src/interop/messaging.dart' as messaging_interop;
 import 'src/utils.dart' as utils;
 
 import 'src/firebase_messaging_version.dart';
+import 'src/firebase_messaging_web_token_provider.dart';
 
 /// Web implementation for [FirebaseMessagingPlatform]
 /// delegates calls to messaging web plugin.
@@ -55,6 +59,10 @@ class FirebaseMessagingWeb extends FirebaseMessagingPlatform {
 
     FirebaseCoreWeb.registerService('messaging');
     FirebaseMessagingPlatform.instance = FirebaseMessagingWeb();
+    // Makes the FCM token available to other Firebase packages.
+    registerFirebaseServiceFactory<MessagingTokenProvider>(
+      FirebaseMessagingWebTokenProvider.new,
+    );
   }
 
   Stream<String>? _noopOnTokenRefreshStream;
@@ -155,6 +163,31 @@ class FirebaseMessagingWeb extends FirebaseMessagingPlatform {
   @override
   Stream<String> get onUnregistered {
     return _delegate.onUnregistered;
+  }
+
+  @override
+  Future<String?> getCachedToken() async {
+    // Only request a token when notification permission is already granted.
+    // The JS SDK would otherwise prompt for permission while it is undecided.
+    // With permission granted, it returns the stored token or creates one.
+    if (!globalContext.has('Notification') ||
+        web.Notification.permission != 'granted') {
+      return null;
+    }
+
+    _delegate;
+
+    if (!_initialized) {
+      // no-op for unsupported browsers
+      return null;
+    }
+
+    try {
+      return await _delegate.getToken();
+    } catch (_) {
+      // A failed read is reported as no token.
+      return null;
+    }
   }
 
   @override

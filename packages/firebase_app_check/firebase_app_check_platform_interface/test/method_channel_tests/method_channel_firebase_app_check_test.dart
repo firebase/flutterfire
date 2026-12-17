@@ -343,6 +343,104 @@ void main() {
         expect(log[0][4], 'test-site-key'); // recaptchaSiteKey
       });
     });
+
+    group('token calls for an app', () {
+      const getToken =
+          'dev.flutter.pigeon.firebase_app_check_platform_interface.FirebaseAppCheckHostApi.getToken';
+      const getLimitedUseToken =
+          'dev.flutter.pigeon.firebase_app_check_platform_interface.FirebaseAppCheckHostApi.getLimitedUseAppCheckToken';
+
+      // What native answers, and the arguments of the calls it received.
+      late List<Object?> reply;
+      final calls = <List<Object?>>[];
+
+      setUp(() {
+        calls.clear();
+        for (final channel in [getToken, getLimitedUseToken]) {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMessageHandler(channel, (ByteData? message) async {
+                calls.add(
+                  FirebaseAppCheckHostApi.pigeonChannelCodec.decodeMessage(
+                        message,
+                      )!
+                      as List<Object?>,
+                );
+                return FirebaseAppCheckHostApi.pigeonChannelCodec.encodeMessage(
+                  reply,
+                );
+              });
+        }
+      });
+
+      tearDown(() {
+        for (final channel in [getToken, getLimitedUseToken]) {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMessageHandler(channel, null);
+        }
+      });
+
+      test('getTokenForApp returns the token', () async {
+        reply = ['app-check-token'];
+
+        final token = await FirebaseAppCheckPlatform.getTokenForApp(
+          secondaryApp,
+          true,
+        );
+
+        expect(token, 'app-check-token');
+        expect(calls.single, [secondaryApp.name, true]);
+      });
+
+      test('getTokenForApp returns null when there is no token', () async {
+        reply = [null];
+
+        expect(
+          await FirebaseAppCheckPlatform.getTokenForApp(secondaryApp, false),
+          isNull,
+        );
+      });
+
+      test('getTokenForApp throws a FirebaseException', () async {
+        reply = ['firebase_app_check', 'No AppCheckProvider installed.', null];
+
+        await expectLater(
+          FirebaseAppCheckPlatform.getTokenForApp(secondaryApp, false),
+          throwsA(
+            isA<FirebaseException>()
+                .having((e) => e.plugin, 'plugin', 'firebase_app_check')
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'No AppCheckProvider installed.',
+                ),
+          ),
+        );
+      });
+
+      test('getLimitedUseTokenForApp returns the token', () async {
+        reply = ['limited-use-token'];
+
+        final token = await FirebaseAppCheckPlatform.getLimitedUseTokenForApp(
+          secondaryApp,
+        );
+
+        expect(token, 'limited-use-token');
+        expect(calls.single, [secondaryApp.name]);
+      });
+
+      test('getLimitedUseTokenForApp throws a FirebaseException', () async {
+        reply = ['firebase_app_check', 'Too many attempts.', null];
+
+        await expectLater(
+          FirebaseAppCheckPlatform.getLimitedUseTokenForApp(secondaryApp),
+          throwsA(
+            isA<FirebaseException>()
+                .having((e) => e.plugin, 'plugin', 'firebase_app_check')
+                .having((e) => e.message, 'message', 'Too many attempts.'),
+          ),
+        );
+      });
+    });
   });
 
   group('Windows custom token callback', () {

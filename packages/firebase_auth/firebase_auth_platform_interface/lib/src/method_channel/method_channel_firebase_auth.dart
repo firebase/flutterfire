@@ -75,6 +75,36 @@ class MethodChannelFirebaseAuth extends FirebaseAuthPlatform {
   /// then initialized via the [delegateFor] method.
   MethodChannelFirebaseAuth._() : super(appInstance: null);
 
+  /// Returns the ID token of the user signed in to [app], or `null` when no
+  /// user is signed in.
+  ///
+  /// Asks the native plugin directly, without creating a
+  /// [MethodChannelFirebaseAuth] for [app].
+  static Future<String?> getIdTokenForApp(
+    FirebaseApp app,
+    bool forceRefresh,
+  ) async {
+    // Sends the tenant ID and auth domain of the app's instance, if it has
+    // one, as a call on its current user does.
+    final pigeonApp =
+        methodChannelFirebaseAuthInstances[app.name]?.pigeonDefault ??
+        AuthPigeonFirebaseApp(appName: app.name);
+    try {
+      final result = await FirebaseAuthUserHostApi().getIdToken(
+        pigeonApp,
+        forceRefresh,
+      );
+      return result.token;
+    } catch (e, stack) {
+      if (e is PlatformException &&
+          platformExceptionToFirebaseAuthException(e).code ==
+              'no-current-user') {
+        return null;
+      }
+      convertPlatformException(e, stack);
+    }
+  }
+
   /// Creates a new instance with a given [FirebaseApp].
   MethodChannelFirebaseAuth({required FirebaseApp app})
     : super(appInstance: app) {

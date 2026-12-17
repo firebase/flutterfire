@@ -7,6 +7,8 @@ import 'dart:js_interop';
 
 import 'package:firebase_app_check_platform_interface/firebase_app_check_platform_interface.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart'
+    show AppCheckTokenProvider, registerFirebaseServiceFactory;
 import 'package:firebase_core_web/firebase_core_web.dart';
 import 'package:firebase_core_web/firebase_core_web_interop.dart'
     as core_interop;
@@ -17,6 +19,7 @@ import 'src/internals.dart';
 import 'src/interop/app_check.dart' as app_check_interop;
 
 import 'src/firebase_app_check_version.dart';
+import 'src/firebase_app_check_web_token_provider.dart';
 
 class FirebaseAppCheckWeb extends FirebaseAppCheckPlatform {
   static const String _libraryName = 'flutter-fire-app-check';
@@ -27,7 +30,7 @@ class FirebaseAppCheckWeb extends FirebaseAppCheckPlatform {
 
   /// Stub initializer to allow the [registerWith] to create an instance without
   /// registering the web delegates or listeners.
-  FirebaseAppCheckWeb._() : _webAppCheck = null, super(appInstance: null);
+  FirebaseAppCheckWeb._() : super(appInstance: null);
 
   /// The entry point for the [FirebaseAuthWeb] class.
   FirebaseAppCheckWeb({required FirebaseApp app}) : super(appInstance: app);
@@ -93,6 +96,10 @@ class FirebaseAppCheckWeb extends FirebaseAppCheckPlatform {
     );
 
     FirebaseAppCheckPlatform.instance = FirebaseAppCheckWeb.instance;
+    // Makes App Check tokens available to other Firebase packages.
+    registerFirebaseServiceFactory<AppCheckTokenProvider>(
+      FirebaseAppCheckWebTokenProvider.new,
+    );
   }
 
   /// Initializes a stub instance to allow the class to be registered.
@@ -108,17 +115,22 @@ class FirebaseAppCheckWeb extends FirebaseAppCheckPlatform {
     return 'FlutterFire-$appName-recaptchaSiteKey';
   }
 
-  /// instance of AppCheck from the web plugin
-  app_check_interop.AppCheck? _webAppCheck;
+  /// The activated JS App Check instance of each app, by app name.
+  ///
+  /// Shared by every [FirebaseAppCheckWeb] created for the app, so that all
+  /// of them see the same activation.
+  static final Map<String, app_check_interop.AppCheck> _webAppChecks = {};
 
-  /// Lazily initialize [_webAppCheck] on first method call
+  /// The app's JS App Check instance. Throws if the app has not activated App
+  /// Check.
   app_check_interop.AppCheck? get _delegate {
-    if (_webAppCheck == null) {
+    final webAppCheck = _webAppChecks[app.name];
+    if (webAppCheck == null) {
       throw Exception(
         "Before using other Firebase App Check APIs, FirebaseAppCheck.instance.activate() must be called first once you've initialized your Firebase app.",
       );
     }
-    return _webAppCheck;
+    return webAppCheck;
   }
 
   @override
@@ -129,6 +141,15 @@ class FirebaseAppCheckWeb extends FirebaseAppCheckPlatform {
   @override
   FirebaseAppCheckWeb setInitialValues() {
     return this;
+  }
+
+  @override
+  Future<void> dispose() async {
+    final webAppCheck = _webAppChecks.remove(app.name);
+    // Ends the app's token stream and removes the JS listener behind it.
+    final tokenChanges = _tokenChangesListeners.remove(app.name);
+    unawaited(webAppCheck?.idTokenChangedController?.close());
+    unawaited(tokenChanges?.close());
   }
 
   @override
@@ -169,38 +190,55 @@ class FirebaseAppCheckWeb extends FirebaseAppCheckPlatform {
 
     // activate API no longer exists, recaptcha key has to be passed on initialization of app-check instance.
     return convertWebExceptions<Future<void>>(() async {
-      _webAppCheck ??= app_check_interop.getAppCheckInstance(
-        core_interop.app(app.name),
-        providerWeb,
-      );
+      final webAppCheck =
+          _webAppChecks[app.name] ??
+          app_check_interop.getAppCheckInstance(
+            core_interop.app(app.name),
+            providerWeb,
+          );
+      if (webAppCheck != null) {
+        _webAppChecks[app.name] = webAppCheck;
+      }
       _initialiseStreamController();
     });
   }
 
   void _initialiseStreamController() {
-    if (_tokenChangesListeners[app.name] == null) {
-      _tokenChangesListeners[app.name] = StreamController<String?>.broadcast(
-        onCancel: () {
-          _tokenChangesListeners[app.name]!.close();
-          _tokenChangesListeners.remove(app.name);
-          _delegate!.idTokenChangedController?.close();
-        },
-      );
-      _delegate!
-          .onTokenChanged(app.name)
-          .listen(
-            (event) {
-              _tokenChangesListeners[app.name]!.add(event.token.toDart);
-            },
-            // Forward JS SDK errors (e.g. network failures during background
-            // token refresh) to the broadcast controller instead of letting them
-            // surface as unhandled zone errors. If nobody is listening on the
-            // broadcast stream the error is silently dropped.
-            onError: (Object error) {
-              _tokenChangesListeners[app.name]?.addError(error);
-            },
-          );
+    if (_tokenChangesListeners[app.name] != null) {
+      return;
     }
+    // Read first, so that nothing is kept when the app has not activated App
+    // Check.
+    final webAppCheck = _delegate!;
+    late final StreamController<String?> tokenChanges;
+    tokenChanges = StreamController<String?>.broadcast(
+      onCancel: () {
+        tokenChanges.close();
+        if (_tokenChangesListeners[app.name] == tokenChanges) {
+          _tokenChangesListeners.remove(app.name);
+        }
+        webAppCheck.idTokenChangedController?.close();
+      },
+    );
+    webAppCheck
+        .onTokenChanged(app.name)
+        .listen(
+          (event) {
+            if (!tokenChanges.isClosed) {
+              tokenChanges.add(event.token.toDart);
+            }
+          },
+          // Forward JS SDK errors (e.g. network failures during background
+          // token refresh) to the broadcast controller instead of letting them
+          // surface as unhandled zone errors. If nobody is listening on the
+          // broadcast stream the error is silently dropped.
+          onError: (Object error) {
+            if (!tokenChanges.isClosed) {
+              tokenChanges.addError(error);
+            }
+          },
+        );
+    _tokenChangesListeners[app.name] = tokenChanges;
   }
 
   @override

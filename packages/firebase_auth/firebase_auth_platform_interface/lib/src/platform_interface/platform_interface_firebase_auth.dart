@@ -93,6 +93,20 @@ abstract class FirebaseAuthPlatform extends PlatformInterface {
     _instance = instance;
   }
 
+  /// Returns the ID token of the user signed in to [app], or `null` when no
+  /// user is signed in.
+  ///
+  /// When [forceRefresh] is `true`, fetches a new token even if the current
+  /// one has not expired.
+  ///
+  /// Asks the native plugin directly and creates no [FirebaseAuthPlatform]
+  /// instance, so it also works in a background isolate.
+  ///
+  /// Throws a [FirebaseAuthException] when the token cannot be fetched.
+  static Future<String?> getIdTokenForApp(FirebaseApp app, bool forceRefresh) {
+    return MethodChannelFirebaseAuth.getIdTokenForApp(app, forceRefresh);
+  }
+
   /// Enables delegates to create new instances of themselves if a none default
   /// [FirebaseApp] instance is required by the user.
   ///

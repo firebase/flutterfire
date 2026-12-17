@@ -15,3 +15,4 @@ export 'src/firebase_options.dart';
 export 'src/platform_interface/platform_interface_firebase.dart';
 export 'src/platform_interface/platform_interface_firebase_app.dart';
 export 'src/platform_interface/platform_interface_firebase_plugin.dart';
+export 'src/token_providers.dart';
