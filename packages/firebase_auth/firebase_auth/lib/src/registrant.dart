@@ -3,6 +3,8 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_auth_platform_interface/firebase_auth_platform_interface.dart'
+    show FirebaseAuthPlatform;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart'
     show AuthTokenProvider, registerFirebaseServiceFactory;
@@ -26,22 +28,27 @@ class FirebaseAuthRegistrant {
 
 /// The [AuthTokenProvider] backed by [FirebaseAuth].
 ///
-/// [getIdToken] and [uid] forward to the [User] member of the same name, and
-/// [onIdTokenChange] to [FirebaseAuth.idTokenChanges].
+/// [getIdToken] returns what [User.getIdToken] returns. [uid] forwards to
+/// [User.uid], and [onIdTokenChange] to [FirebaseAuth.idTokenChanges].
 class FirebaseAuthTokenProvider implements AuthTokenProvider {
   /// Creates the provider for [app].
   FirebaseAuthTokenProvider(this.app);
 
-  /// The app whose [FirebaseAuth] instance supplies the token.
+  /// The app whose signed-in user supplies the token.
   final FirebaseApp app;
 
   // Creates and registers the app's FirebaseAuth instance when the app has
   // not done so yet.
   FirebaseAuth get _auth => FirebaseAuth.instanceFor(app: app);
 
+  // Asks the native plugin for the token instead of going through
+  // FirebaseAuth. Creating the FirebaseAuth instance subscribes to native
+  // events, which a background isolate cannot receive: Flutter raises an
+  // uncaught error there, and the app can abort. A single request and reply
+  // needs no subscription, so it works in every isolate.
   @override
-  Future<String?> getIdToken([bool forceRefresh = false]) async =>
-      _auth.currentUser?.getIdToken(forceRefresh);
+  Future<String?> getIdToken([bool forceRefresh = false]) =>
+      FirebaseAuthPlatform.getIdTokenForApp(app, forceRefresh);
 
   @override
   String? get uid => _auth.currentUser?.uid;

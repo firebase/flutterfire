@@ -6,12 +6,28 @@ import 'dart:async';
 
 import 'package:firebase_auth/src/registrant.dart';
 import 'package:firebase_auth_platform_interface/firebase_auth_platform_interface.dart';
+// ignore: implementation_imports
+import 'package:firebase_auth_platform_interface/src/pigeon/messages.pigeon.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_platform_interface/firebase_core_platform_interface.dart'
     show AuthTokenProvider;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import './mock.dart';
+
+// The native call behind getIdToken.
+const _getIdTokenChannel = BasicMessageChannel<Object?>(
+  'dev.flutter.pigeon.firebase_auth_platform_interface.FirebaseAuthUserHostApi.getIdToken',
+  FirebaseAuthUserHostApi.pigeonChannelCodec,
+);
+
+// A native error, as Pigeon sends it.
+List<Object?> _nativeError(String code, [String? message]) => [
+  code,
+  message,
+  null,
+];
 
 void main() {
   setupFirebaseAuthMocks();
@@ -30,6 +46,29 @@ void main() {
   );
 
   tearDown(() => platform.close());
+
+  // What native answers to getIdToken, and the calls it received.
+  late List<Object?> nativeReply;
+  final nativeCalls = <(String appName, bool forceRefresh)>[];
+
+  setUp(() {
+    nativeReply = _nativeError('NO_CURRENT_USER');
+    nativeCalls.clear();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockDecodedMessageHandler<Object?>(_getIdTokenChannel, (
+          message,
+        ) async {
+          final arguments = message! as List<Object?>;
+          final app = arguments[0]! as AuthPigeonFirebaseApp;
+          nativeCalls.add((app.appName, arguments[1]! as bool));
+          return nativeReply;
+        });
+  });
+
+  tearDown(
+    () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockDecodedMessageHandler<Object?>(_getIdTokenChannel, null),
+  );
 
   Future<FirebaseApp> newApp() => Firebase.initializeApp(
     name: 'token-provider-${appCount++}',
@@ -59,33 +98,35 @@ void main() {
     test('is null when nobody is signed in', () async {
       final app = await newApp();
 
-      expect(await FirebaseAuthTokenProvider(app).getIdToken(), isNull);
+      // The code native reports on Android, then on Apple platforms.
+      for (final code in ['NO_CURRENT_USER', 'no-current-user']) {
+        nativeReply = _nativeError(code, 'No user currently signed in.');
+
+        expect(await FirebaseAuthTokenProvider(app).getIdToken(), isNull);
+      }
     });
 
     test("is the signed-in user's ID token", () async {
       final app = await newApp();
-      platform.user = _FakeUserPlatform(platform, token: 'id-token');
+      nativeReply = [InternalIdTokenResult(token: 'id-token')];
 
       expect(await FirebaseAuthTokenProvider(app).getIdToken(), 'id-token');
-      expect(platform.user!.forceRefreshRequests, [false]);
+      expect(nativeCalls, [(app.name, false)]);
     });
 
     test('passes forceRefresh through', () async {
       final app = await newApp();
-      platform.user = _FakeUserPlatform(platform, token: 'fresh-token');
+      nativeReply = [InternalIdTokenResult(token: 'fresh-token')];
 
       final token = await FirebaseAuthTokenProvider(app).getIdToken(true);
 
       expect(token, 'fresh-token');
-      expect(platform.user!.forceRefreshRequests, [true]);
+      expect(nativeCalls, [(app.name, true)]);
     });
 
     test("propagates Auth's exception", () async {
       final app = await newApp();
-      platform.user = _FakeUserPlatform(
-        platform,
-        error: FirebaseAuthException(code: 'network-request-failed'),
-      );
+      nativeReply = _nativeError('ERROR_NETWORK_REQUEST_FAILED');
 
       await expectLater(
         FirebaseAuthTokenProvider(app).getIdToken(),
@@ -97,6 +138,15 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('getIdToken does not create the FirebaseAuth instance', () async {
+      final app = await newApp();
+      nativeReply = [InternalIdTokenResult(token: 'id-token')];
+
+      await FirebaseAuthTokenProvider(app).getIdToken();
+
+      expect(platform.delegates, 0);
     });
 
     test('uid is null when nobody is signed in', () async {
@@ -141,11 +191,17 @@ class _FakeFirebaseAuthPlatform extends FirebaseAuthPlatform {
 
   _FakeUserPlatform? user;
 
+  // How many times an instance was asked for.
+  int delegates = 0;
+
   @override
   FirebaseAuthPlatform delegateFor({
     FirebaseApp? app,
     Persistence? persistence,
-  }) => this;
+  }) {
+    delegates++;
+    return this;
+  }
 
   @override
   FirebaseAuthPlatform setInitialValues({
@@ -165,25 +221,8 @@ class _FakeFirebaseAuthPlatform extends FirebaseAuthPlatform {
 }
 
 class _FakeUserPlatform extends UserPlatform {
-  _FakeUserPlatform(
-    FirebaseAuthPlatform auth, {
-    this.token,
-    this.error,
-    String uid = 'uid',
-  }) : super(auth, _FakeMultiFactorPlatform(auth), _detailsFor(uid));
-
-  final String? token;
-  final Object? error;
-  final List<bool> forceRefreshRequests = [];
-
-  @override
-  Future<String?> getIdToken(bool forceRefresh) async {
-    forceRefreshRequests.add(forceRefresh);
-    if (error case final error?) {
-      throw error;
-    }
-    return token;
-  }
+  _FakeUserPlatform(FirebaseAuthPlatform auth, {String uid = 'uid'})
+    : super(auth, _FakeMultiFactorPlatform(auth), _detailsFor(uid));
 }
 
 class _FakeMultiFactorPlatform extends MultiFactorPlatform {
