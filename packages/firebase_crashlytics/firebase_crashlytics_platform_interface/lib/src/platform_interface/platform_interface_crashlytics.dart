@@ -182,6 +182,12 @@ abstract class FirebaseCrashlyticsPlatform extends PlatformInterface {
     throw UnimplementedError('setCustomKey() is not implemented');
   }
 
+  /// Sets the build ID reported with Dart errors on Android, or clears it when
+  /// [buildId] is `null`. Ignored on other platforms.
+  Future<void> setBuildIdOverride(String? buildId) {
+    throw UnimplementedError('setBuildIdOverride() is not implemented');
+  }
+
   /// Sets any initial values on the instance.
   ///
   /// Platforms with Method Channels can provide constant values to be available

@@ -30,6 +30,28 @@ class FirebaseCrashlytics extends FirebasePlugin {
   /// The [FirebaseApp] for this current [FirebaseCrashlytics] instance.
   FirebaseApp app;
 
+  /// Sets the build ID reported with Dart errors recorded by [recordError],
+  /// [recordFlutterError] and [recordFlutterFatalError], or clears it when
+  /// [buildId] is `null` or empty.
+  ///
+  /// Android only; ignored on other platforms. By default, Android reports the
+  /// ELF build ID of the `libapp.so` in the installed APK, which is what
+  /// Crashlytics matches against uploaded symbols. That is wrong when the
+  /// running Dart code did not come from that `libapp.so`, for example when a
+  /// code-push tool has loaded a patch. In that case, set this to the build ID
+  /// of the running code (the ID its symbols were uploaded under), so
+  /// Crashlytics decodes the stack trace with the right symbols.
+  ///
+  /// Stored on the native Android side so it also applies to errors recorded
+  /// from background isolates or separate Flutter engines in the same process.
+  ///
+  /// Do not set this unless the running code differs from the installed
+  /// `libapp.so`: a wrong value stops stack traces from being decoded at all.
+  Future<void> setBuildIdOverride(String? buildId) {
+    final normalized = (buildId == null || buildId.isEmpty) ? null : buildId;
+    return _delegate.setBuildIdOverride(normalized);
+  }
+
   /// Returns an instance using the default [FirebaseApp].
   static FirebaseCrashlytics get instance {
     _instance ??= FirebaseCrashlytics._(app: Firebase.app());
