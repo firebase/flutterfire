@@ -258,10 +258,10 @@ final class TextPart extends Part {
   // ignore: public_member_api_docs
   const TextPart(
     this.text, {
-    bool? isThought,
+    super.isThought,
     this.speechMetadata,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
+    super.thoughtSignature,
+  });
 
   @Deprecated('Use TextPart(..., thoughtSignature: ...) instead.')
   @visibleForTesting
@@ -309,9 +309,9 @@ final class InlineDataPart extends Part {
     this.bytes, {
     this.willContinue,
     this.mediaResolution,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
+    super.isThought,
+    super.thoughtSignature,
+  });
 
   @Deprecated('Use InlineDataPart(..., thoughtSignature: ...) instead.')
   @visibleForTesting
@@ -382,9 +382,9 @@ final class FunctionCall extends Part {
     this.name,
     this.args, {
     this.id,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
+    super.isThought,
+    super.thoughtSignature,
+  });
 
   @Deprecated('Use FunctionCall(..., thoughtSignature: ...) instead.')
   @visibleForTesting
@@ -468,9 +468,9 @@ final class FileData extends Part {
     this.mimeType,
     this.fileUri, {
     this.mediaResolution,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
+    super.isThought,
+    super.thoughtSignature,
+  });
 
   @Deprecated('Use FileData(..., thoughtSignature: ...) instead.')
   @visibleForTesting
@@ -522,9 +522,9 @@ final class ExecutableCodePart extends Part {
   ExecutableCodePart({
     required this.language,
     required this.code,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
+    super.isThought,
+    super.thoughtSignature,
+  });
 
   ExecutableCodePart._({
     required this.language,
@@ -555,9 +555,9 @@ final class CodeExecutionResultPart extends Part {
   CodeExecutionResultPart({
     required this.outcome,
     required this.output,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
+    super.isThought,
+    super.thoughtSignature,
+  });
 
   CodeExecutionResultPart._({
     required this.outcome,
