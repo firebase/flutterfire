@@ -223,17 +223,17 @@ Part parsePart(Object? jsonObject) {
 /// A datatype containing media that is part of a multi-part [Content] message.
 sealed class Part {
   // ignore: public_member_api_docs
-  const Part({this.isThought, this._thoughtSignature});
+  const Part({this.isThought, this.thoughtSignature});
   // ignore: public_member_api_docs
   final bool? isThought;
 
-  // ignore: unused_field
-  final String? _thoughtSignature;
+  /// Opaque signature from the model. Send it back unchanged in later turns.
+  final String? thoughtSignature;
 
   /// Convert the [Part] content to json format.
   Object toJson() => {
     if (isThought case final isThought?) 'thought': isThought,
-    if (_thoughtSignature case final thoughtSignature?)
+    if (thoughtSignature case final thoughtSignature?)
       'thoughtSignature': thoughtSignature,
   };
 }
@@ -256,9 +256,14 @@ final class UnknownPart extends Part {
 /// A [Part] with the text content.
 final class TextPart extends Part {
   // ignore: public_member_api_docs
-  const TextPart(this.text, {bool? isThought, this.speechMetadata})
-    : super(isThought: isThought, thoughtSignature: null);
+  const TextPart(
+    this.text, {
+    bool? isThought,
+    this.speechMetadata,
+    String? thoughtSignature,
+  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
 
+  @Deprecated('Use TextPart(..., thoughtSignature: ...) instead.')
   @visibleForTesting
   // ignore: public_member_api_docs
   const TextPart.forTest(
@@ -305,8 +310,10 @@ final class InlineDataPart extends Part {
     this.willContinue,
     this.mediaResolution,
     bool? isThought,
-  }) : super(isThought: isThought, thoughtSignature: null);
+    String? thoughtSignature,
+  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
 
+  @Deprecated('Use InlineDataPart(..., thoughtSignature: ...) instead.')
   @visibleForTesting
   // ignore: public_member_api_docs
   const InlineDataPart.forTest(
@@ -371,9 +378,15 @@ final class InlineDataPart extends Part {
 /// arguments and their values.
 final class FunctionCall extends Part {
   // ignore: public_member_api_docs
-  const FunctionCall(this.name, this.args, {this.id, bool? isThought})
-    : super(isThought: isThought, thoughtSignature: null);
+  const FunctionCall(
+    this.name,
+    this.args, {
+    this.id,
+    bool? isThought,
+    String? thoughtSignature,
+  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
 
+  @Deprecated('Use FunctionCall(..., thoughtSignature: ...) instead.')
   @visibleForTesting
   // ignore: public_member_api_docs
   const FunctionCall.forTest(
@@ -456,8 +469,10 @@ final class FileData extends Part {
     this.fileUri, {
     this.mediaResolution,
     bool? isThought,
-  }) : super(isThought: isThought, thoughtSignature: null);
+    String? thoughtSignature,
+  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
 
+  @Deprecated('Use FileData(..., thoughtSignature: ...) instead.')
   @visibleForTesting
   // ignore: public_member_api_docs
   const FileData.forTest(
@@ -508,7 +523,8 @@ final class ExecutableCodePart extends Part {
     required this.language,
     required this.code,
     bool? isThought,
-  }) : super(isThought: isThought, thoughtSignature: null);
+    String? thoughtSignature,
+  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
 
   ExecutableCodePart._({
     required this.language,
@@ -540,7 +556,8 @@ final class CodeExecutionResultPart extends Part {
     required this.outcome,
     required this.output,
     bool? isThought,
-  }) : super(isThought: isThought, thoughtSignature: null);
+    String? thoughtSignature,
+  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
 
   CodeExecutionResultPart._({
     required this.outcome,
