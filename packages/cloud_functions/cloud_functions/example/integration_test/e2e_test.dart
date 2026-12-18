@@ -17,6 +17,7 @@ import 'sample_data.dart' as data;
 
 String kTestFunctionDefaultRegion = 'testFunctionDefaultRegion';
 String kTestFunctionCustomRegion = 'testFunctionCustomRegion';
+String kTestFunctionCustomDomain = 'testFunctionCustomDomain';
 String kTestFunctionTimeout = 'testFunctionTimeout';
 String kTestMapConvertType = 'testMapConvertType';
 String kTestStreamResponse = 'testStreamResponse';
@@ -258,10 +259,9 @@ void main() {
           region:
               'https://us-central1-flutterfire-e2e-tests.cloudfunctions.net',
         );
-        final result = await instance.httpsCallable(kTestFunctionDefaultRegion)(
-          {'testTimeout': '1000'},
-        );
-        expect(result.data, {'timeLimit': 'exceeded'});
+        final result =
+            await instance.httpsCallable(kTestFunctionCustomDomain)();
+        expect(result.data, 'custom-domain-ok');
       });
     });
 
