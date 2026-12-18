@@ -259,8 +259,9 @@ void main() {
           region:
               'https://us-central1-flutterfire-e2e-tests.cloudfunctions.net',
         );
-        final result =
-            await instance.httpsCallable(kTestFunctionCustomDomain)();
+        final result = await instance.httpsCallable(
+          kTestFunctionCustomDomain,
+        )();
         expect(result.data, 'custom-domain-ok');
       });
     });
