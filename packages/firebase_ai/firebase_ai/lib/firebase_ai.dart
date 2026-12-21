@@ -59,6 +59,7 @@ export 'src/error.dart'
         FirebaseAIException,
         FirebaseAISdkException,
         InvalidApiKey,
+        LiveWebSocketClosedException,
         ServerException,
         ServiceApiNotEnabled,
         QuotaExceeded,
