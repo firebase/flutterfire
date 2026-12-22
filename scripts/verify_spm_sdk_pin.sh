@@ -4,14 +4,9 @@
 # BSD-style license that can be found in the LICENSE file.
 
 # Resolves Swift package graphs against a local git repo tagged 13.0.0,
-# 13.1.1, 13.2.0, and 13.3.0.
-#
-# The published firebase-ios-sdk pin is 13.2.0, which is also the newest 13.x
-# tag, so resolving the real packages cannot show that an exact pin held the
-# resolver back. This fixture tags a newer 13.3.0. Core's exact 13.2.0 pin has
-# to win over a plugin `from: "13.2.0"`, and over an older plugin
-# `from: "13.1.1"`. An older core pin has to fail against a plugin built on
-# 13.2.0. A core that also uses `from` has to float to 13.3.0.
+# 13.1.1, 13.2.0, and 13.3.0. The published SDK cannot show an older exact
+# pin holding the resolver back from a newer tag, because that pin is also
+# the newest tag.
 
 set -eu
 
@@ -187,16 +182,22 @@ expect_conflict() {
 
 write_graph current 'exact: "13.2.0"' 'from: "13.2.0"'
 write_graph older_plugin 'exact: "13.2.0"' 'from: "13.1.1"'
+write_graph wide_matches_old_core 'exact: "13.1.1"' 'from: "13.1.1"'
+write_graph wide_follows_new_core 'exact: "13.3.0"' 'from: "13.1.1"'
 write_graph stale_core 'exact: "13.1.1"' 'from: "13.2.0"'
 write_graph floated 'from: "13.0.0"' 'from: "13.2.0"'
 
 current_version=$(resolve "$root/current")
 older_plugin_version=$(resolve "$root/older_plugin")
+wide_old_version=$(resolve "$root/wide_matches_old_core")
+wide_new_version=$(resolve "$root/wide_follows_new_core")
 floated_version=$(resolve "$root/floated")
 expect_conflict "$root/stale_core"
 
 echo "core exact 13.2.0, plugin from 13.2.0 -> $current_version"
 echo "core exact 13.2.0, plugin from 13.1.1 -> $older_plugin_version"
+echo "core exact 13.1.1, plugin from 13.1.1 -> $wide_old_version"
+echo "core exact 13.3.0, plugin from 13.1.1 -> $wide_new_version"
 echo "core from 13.0.0, plugin from 13.2.0 -> $floated_version"
 echo "core exact 13.1.1, plugin from 13.2.0 -> conflict"
 
@@ -207,6 +208,16 @@ fi
 
 if [ "$older_plugin_version" != "13.2.0" ]; then
   echo "expected an older plugin floor to select 13.2.0, got $older_plugin_version" >&2
+  exit 1
+fi
+
+if [ "$wide_old_version" != "13.1.1" ]; then
+  echo "expected a matching wide floor to select 13.1.1, got $wide_old_version" >&2
+  exit 1
+fi
+
+if [ "$wide_new_version" != "13.3.0" ]; then
+  echo "expected a wide floor to follow the 13.3.0 pin, got $wide_new_version" >&2
   exit 1
 fi
 

@@ -18,10 +18,7 @@ import 'firebase_sdk_version_spm.dart';
 void main(List<String> args) async {
   final workspace = await getMelosWorkspace();
 
-  // firebase_core keeps an exact pin. Other plugins accept that version up
-  // to the next major, so SwiftPM selects the pin from firebase_core and
-  // rejects an older one. CocoaPods keeps its own pin in
-  // firebase_sdk_version.rb.
+  // CocoaPods keeps its own pin in firebase_sdk_version.rb.
   updatePluginPackageSwiftVersions(workspace, firebaseSpmSdkVersion);
   // Update plugin version in Constants.swift for pure Swift plugins. Unable to pass macros in pure Swift implementations
   updateLibraryVersionPureSwiftPlugins();
@@ -41,21 +38,20 @@ Future<melos.MelosWorkspace> getMelosWorkspace() async {
 }
 
 /// Rewrites the `firebase-ios-sdk` requirement in one `Package.swift`.
-///
-/// [pinExact] is true for `firebase_core`, which is the package every other
-/// plugin depends on. Its exact version is the one SwiftPM must select.
-/// Other plugins get `from` the SDK version they were generated against.
-/// `from` stops before the next major, so a current `firebase_core` pin still
-/// resolves, and an older pin conflicts instead of compiling the plugin
-/// against an SDK that is missing APIs it uses.
 String rewritePackageSwiftFirebaseSdkPin(
   String content, {
   required String sdkVersion,
   required bool pinExact,
+  String pluginFromFloor = firebaseSpmPluginFromVersion,
 }) {
+  final fromVersion = pluginFromVersion(
+    existingFrom: _existingFromVersion(content),
+    sdkVersion: sdkVersion,
+    wideFloor: pluginFromFloor,
+  );
   final requirement = pinExact
       ? '.package(url: "$_firebaseIosSdkUrl", exact: firebaseSdkVersion)'
-      : '.package(url: "$_firebaseIosSdkUrl", from: "${_spmFromVersion(sdkVersion)}")';
+      : '.package(url: "$_firebaseIosSdkUrl", from: "$fromVersion")';
 
   if (!content.contains(_firebaseSdkRequirement)) {
     if (content.contains('firebase-ios-sdk')) {
@@ -115,15 +111,72 @@ String _collapseBlankLinesAt(String content, int index) {
   return content.replaceRange(start, end, '\n\n');
 }
 
-String _spmFromVersion(String sdkVersion) {
-  final parts = sdkVersion.split('.');
-  if (parts.length != 3 ||
-      parts.any((part) => part.isEmpty || int.tryParse(part) == null)) {
+String pluginFromVersion({
+  required String? existingFrom,
+  required String sdkVersion,
+  String wideFloor = firebaseSpmPluginFromVersion,
+}) {
+  final sdk = _parseSdkVersion(sdkVersion);
+  final floor = _parseSdkVersion(wideFloor);
+  if (floor.major == sdk.major && _compareSdk(floor, sdk) > 0) {
     throw FormatException(
-      'Invalid Swift Package Manager SDK version: $sdkVersion',
+      'Plugin floor $wideFloor is newer than the SDK pin $sdkVersion.',
     );
   }
-  return sdkVersion;
+  final floorApplies = floor.major == sdk.major && _compareSdk(floor, sdk) <= 0;
+  if (existingFrom == null) {
+    return floorApplies ? wideFloor : '${sdk.major}.0.0';
+  }
+  final existing = _parseSdkVersion(existingFrom);
+  if (_compareSdk(existing, sdk) > 0) {
+    throw FormatException(
+      'Plugin floor $existingFrom is newer than the SDK pin $sdkVersion.',
+    );
+  }
+  if (existing.major != sdk.major) {
+    return floorApplies ? wideFloor : '${sdk.major}.0.0';
+  }
+  if (!floorApplies || _compareSdk(existing, floor) >= 0) {
+    return existingFrom;
+  }
+  return wideFloor;
+}
+
+String? _existingFromVersion(String content) {
+  return RegExp(
+    '\\.package\\(url: "$_firebaseIosSdkUrl", from: "([0-9]+\\.[0-9]+\\.[0-9]+)"\\)',
+  ).firstMatch(content)?.group(1);
+}
+
+({int major, int minor, int patch}) _parseSdkVersion(String version) {
+  final parts = version.split('.');
+  if (parts.length != 3) {
+    throw FormatException(
+      'Invalid Swift Package Manager SDK version: $version',
+    );
+  }
+  final numbers = parts.map(int.tryParse).toList();
+  if (numbers.any((part) => part == null)) {
+    throw FormatException(
+      'Invalid Swift Package Manager SDK version: $version',
+    );
+  }
+  return (major: numbers[0]!, minor: numbers[1]!, patch: numbers[2]!);
+}
+
+int _compareSdk(
+  ({int major, int minor, int patch}) left,
+  ({int major, int minor, int patch}) right,
+) {
+  final major = left.major.compareTo(right.major);
+  if (major != 0) {
+    return major;
+  }
+  final minor = left.minor.compareTo(right.minor);
+  if (minor != 0) {
+    return minor;
+  }
+  return left.patch.compareTo(right.patch);
 }
 
 const _firebaseIosSdkUrl = 'https://github.com/firebase/firebase-ios-sdk';
