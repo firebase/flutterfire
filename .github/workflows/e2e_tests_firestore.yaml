@@ -82,7 +82,7 @@ jobs:
       cache-key-suffix: 'firestore'
       native-config-args: '--firestore-native'
       native-test-package: 'packages/cloud_firestore/cloud_firestore/macos/cloud_firestore'
-      native-test-identifier: 'SnapshotSinkAfterCancelTests'
+      native-test-identifier: 'SnapshotSinkAfterCancelTests|SnapshotWriterTests'
       nightly_test_mode: ${{ inputs.nightly_test_mode == true }}
 
   web:
