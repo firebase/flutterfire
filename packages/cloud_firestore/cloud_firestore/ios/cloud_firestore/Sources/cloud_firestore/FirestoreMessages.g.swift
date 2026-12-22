@@ -1188,16 +1188,16 @@ class FirestoreMessagesPigeonCodecWriter: FirebaseFirestoreWriter {
       super.writeValue(value.toList())
     } else if let value = value as? InternalSnapshotMetadata {
       super.writeByte(140)
-      super.writeValue(value.toList())
+      writeSnapshotList(value.toList())
     } else if let value = value as? InternalDocumentSnapshot {
       super.writeByte(141)
-      super.writeValue(value.toList())
+      writeSnapshotList(value.toList())
     } else if let value = value as? InternalDocumentChange {
       super.writeByte(142)
-      super.writeValue(value.toList())
+      writeSnapshotList(value.toList())
     } else if let value = value as? InternalQuerySnapshot {
       super.writeByte(143)
-      super.writeValue(value.toList())
+      writeSnapshotList(value.toList())
     } else if let value = value as? InternalPipelineResult {
       super.writeByte(144)
       super.writeValue(value.toList())
