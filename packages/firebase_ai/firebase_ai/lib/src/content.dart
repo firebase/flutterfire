@@ -109,9 +109,7 @@ Part parsePart(Object? jsonObject) {
   final isThought =
       jsonObject.containsKey('thought') && jsonObject['thought']! as bool;
 
-  final thoughtSignature = jsonObject.containsKey('thoughtSignature')
-      ? jsonObject['thoughtSignature']! as String
-      : null;
+  final thoughtSignature = jsonObject['thoughtSignature'] as String?;
   final mediaResolution = switch (jsonObject['mediaResolution']) {
     {'level': final String level} => MediaResolution.parseValue(level),
     _ => null,
@@ -120,7 +118,7 @@ Part parsePart(Object? jsonObject) {
   if (jsonObject.containsKey('functionCall')) {
     final functionCall = jsonObject['functionCall'];
     if (functionCall is Map && functionCall.containsKey('name')) {
-      return FunctionCall._(
+      return FunctionCall(
         functionCall['name'] as String,
         functionCall.containsKey('args')
             ? functionCall['args'] as Map<String, Object?>
@@ -138,7 +136,7 @@ Part parsePart(Object? jsonObject) {
     if (executableCode is Map &&
         executableCode.containsKey('language') &&
         executableCode.containsKey('code')) {
-      return ExecutableCodePart._(
+      return ExecutableCodePart(
         language: CodeLanguage.parseValue(executableCode['language'] as String),
         code: executableCode['code'] as String,
         isThought: isThought,
@@ -154,7 +152,7 @@ Part parsePart(Object? jsonObject) {
       final outcome = codeExecutionResult['outcome'];
       final output = codeExecutionResult['output'];
       if (outcome is String && output is String?) {
-        return CodeExecutionResultPart._(
+        return CodeExecutionResultPart(
           outcome: Outcome.parseValue(outcome),
           output: output ?? '',
           isThought: isThought,
@@ -170,7 +168,7 @@ Part parsePart(Object? jsonObject) {
     if (inlineDataResult is Map &&
         inlineDataResult.containsKey('mimeType') &&
         inlineDataResult.containsKey('data')) {
-      return InlineDataPart._(
+      return InlineDataPart(
         inlineDataResult['mimeType'] as String,
         base64Decode(inlineDataResult['data'] as String),
         willContinue: inlineDataResult['willContinue'] as bool?,
@@ -183,7 +181,7 @@ Part parsePart(Object? jsonObject) {
     }
   }
   return switch (jsonObject) {
-    {'text': final String text} => TextPart._(
+    {'text': final String text} => TextPart(
       text,
       isThought: isThought,
       thoughtSignature: thoughtSignature,
@@ -206,7 +204,7 @@ Part parsePart(Object? jsonObject) {
         'file_uri': final String fileUri,
         'mime_type': final String mimeType,
       },
-    } => FileData._(
+    } => FileData(
       mimeType,
       fileUri,
       mediaResolution: mediaResolution,
@@ -268,17 +266,10 @@ final class TextPart extends Part {
   // ignore: public_member_api_docs
   const TextPart.forTest(
     this.text, {
-    bool? isThought,
-    String? thoughtSignature,
+    super.isThought,
+    super.thoughtSignature,
     this.speechMetadata,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
-
-  const TextPart._(
-    this.text, {
-    bool? isThought,
-    String? thoughtSignature,
-    this.speechMetadata,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
+  });
 
   /// The text content of the [Part]
   final String text;
@@ -321,18 +312,9 @@ final class InlineDataPart extends Part {
     this.bytes, {
     this.willContinue,
     this.mediaResolution,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
-
-  const InlineDataPart._(
-    this.mimeType,
-    this.bytes, {
-    this.willContinue,
-    this.mediaResolution,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
+    super.isThought,
+    super.thoughtSignature,
+  });
 
   /// File type of the [InlineDataPart].
   ///
@@ -393,17 +375,9 @@ final class FunctionCall extends Part {
     this.name,
     this.args, {
     this.id,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
-
-  const FunctionCall._(
-    this.name,
-    this.args, {
-    this.id,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
+    super.isThought,
+    super.thoughtSignature,
+  });
 
   /// The name of the function to call.
   final String name;
@@ -479,17 +453,9 @@ final class FileData extends Part {
     this.mimeType,
     this.fileUri, {
     this.mediaResolution,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
-
-  const FileData._(
-    this.mimeType,
-    this.fileUri, {
-    this.mediaResolution,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
+    super.isThought,
+    super.thoughtSignature,
+  });
 
   /// File type of the [FileData].
   ///
@@ -526,13 +492,6 @@ final class ExecutableCodePart extends Part {
     super.thoughtSignature,
   });
 
-  ExecutableCodePart._({
-    required this.language,
-    required this.code,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
-
   /// The programming language of the code.
   final CodeLanguage language;
 
@@ -558,13 +517,6 @@ final class CodeExecutionResultPart extends Part {
     super.isThought,
     super.thoughtSignature,
   });
-
-  CodeExecutionResultPart._({
-    required this.outcome,
-    required this.output,
-    bool? isThought,
-    String? thoughtSignature,
-  }) : super(isThought: isThought, thoughtSignature: thoughtSignature);
 
   /// The result of the execution.
   final Outcome outcome;
