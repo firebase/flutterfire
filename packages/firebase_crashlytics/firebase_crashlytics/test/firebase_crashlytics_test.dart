@@ -96,6 +96,22 @@ void main() {
       });
     });
 
+    group('setBuildIdOverride', () {
+      test('sends the build ID override to host API', () async {
+        await crashlytics!.setBuildIdOverride('patch-build-id');
+        expect(hostApi.calls, ['setBuildIdOverride']);
+        expect(hostApi.lastBuildIdOverride, 'patch-build-id');
+      });
+
+      test('clears the override with null or empty', () async {
+        for (final clear in <String?>[null, '']) {
+          await crashlytics!.setBuildIdOverride('patch-build-id');
+          await crashlytics!.setBuildIdOverride(clear);
+          expect(hostApi.lastBuildIdOverride, isNull);
+        }
+      });
+    });
+
     test('recordFlutterError', () async {
       const exception = 'foo exception';
       const exceptionReason = 'bar reason';

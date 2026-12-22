@@ -180,6 +180,17 @@ void main() {
       }
       fail('Should have thrown an [UnimplementedError]');
     });
+
+    test('throws if .setBuildIdOverride', () {
+      try {
+        firebaseCrashlyticsPlatform!.setBuildIdOverride('patch-build-id');
+        // ignore: avoid_catching_errors, acceptable as UnimplementedError usage is correct
+      } on UnimplementedError catch (e) {
+        expect(e.message, equals('setBuildIdOverride() is not implemented'));
+        return;
+      }
+      fail('Should have thrown an [UnimplementedError]');
+    });
   });
 }
 
