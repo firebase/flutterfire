@@ -235,6 +235,24 @@ void main() {
           fail('$e');
         }
       });
+
+      test(
+        'reports an unreachable host as unavailable',
+        () async {
+          // Nothing listens on port 1, so the connection is refused before
+          // any request reaches a server.
+          final instance = FirebaseFunctions.instanceFor(region: 'us-east1');
+          instance.useFunctionsEmulator('localhost', 1);
+          try {
+            await instance.httpsCallable(kTestFunctionDefaultRegion)();
+            fail('Should have thrown');
+          } on FirebaseFunctionsException catch (e) {
+            expect(e.code, equals('unavailable'));
+          }
+        },
+        // The JS SDK reports a failed fetch as internal.
+        skip: kIsWeb,
+      );
     });
 
     group('instanceFor', () {
