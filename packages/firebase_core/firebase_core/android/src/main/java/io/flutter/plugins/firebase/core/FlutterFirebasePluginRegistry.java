@@ -12,12 +12,12 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.FirebaseApp;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.WeakHashMap;
 
 @Keep
 public class FlutterFirebasePluginRegistry {
 
-  private static final Map<String, FlutterFirebasePlugin> registeredPlugins = new WeakHashMap<>();
+  // Plugins may not retain their channel names, so weak keys can disappear before initializeApp().
+  private static final Map<String, FlutterFirebasePlugin> registeredPlugins = new HashMap<>();
 
   /**
    * Register a Flutter Firebase plugin with the Firebase plugin registry.
