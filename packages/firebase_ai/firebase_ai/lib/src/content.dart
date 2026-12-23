@@ -401,11 +401,42 @@ final class FunctionCall extends Part {
   }
 }
 
+/// Specifies how a non-blocking [FunctionResponse] should be scheduled in a
+/// Live API session.
+///
+/// > Warning: For Firebase AI Logic, function response scheduling in the Live
+/// API is in Public Preview, which means that the feature is not subject to any
+/// SLA or deprecation policy and could change in backwards-incompatible ways.
+enum FunctionResponseScheduling {
+  /// Only add the result to the conversation context; do not interrupt or
+  /// trigger generation.
+  silent('SILENT'),
+
+  /// Add the result to the conversation context and prompt to generate output
+  /// without interrupting ongoing generation.
+  whenIdle('WHEN_IDLE'),
+
+  /// Add the result to the conversation context, interrupt ongoing generation,
+  /// and prompt to generate output immediately.
+  interrupt('INTERRUPT');
+
+  const FunctionResponseScheduling(this._jsonString);
+  final String _jsonString;
+
+  /// Convert to json object.
+  String toJson() => _jsonString;
+}
+
 /// The response class for [FunctionCall]
 final class FunctionResponse extends Part {
   // ignore: public_member_api_docs
-  const FunctionResponse(this.name, this.response, {this.id, bool? isThought})
-    : super(isThought: isThought, thoughtSignature: null);
+  const FunctionResponse(
+    this.name,
+    this.response, {
+    this.id,
+    this.scheduling,
+    bool? isThought,
+  }) : super(isThought: isThought, thoughtSignature: null);
 
   /// The name of the function that was called.
   final String name;
@@ -421,6 +452,15 @@ final class FunctionResponse extends Part {
   /// Populated by the client to match the corresponding [FunctionCall.id].
   final String? id;
 
+  /// Optional scheduling behavior for non-blocking function responses in a Live
+  /// API session.
+  ///
+  /// When omitted (`null`), the server uses the model's default behavior.
+  /// Not supported by all models; leave `null` when unsupported.
+  ///
+  /// This feature is in Public Preview.
+  final FunctionResponseScheduling? scheduling;
+
   @override
   Object toJson() {
     final superJson = super.toJson() as Map<String, Object?>;
@@ -430,6 +470,8 @@ final class FunctionResponse extends Part {
         'name': name,
         'response': response,
         if (id != null) 'id': id,
+        if (scheduling case final scheduling?)
+          'scheduling': scheduling.toJson(),
       },
     };
   }

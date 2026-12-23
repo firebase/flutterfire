@@ -17,8 +17,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_ai/src/api.dart';
+import 'package:firebase_ai/src/content.dart';
 import 'package:firebase_ai/src/live_api.dart';
 import 'package:firebase_ai/src/live_session.dart';
+import 'package:firebase_ai/src/schema.dart';
+import 'package:firebase_ai/src/tool.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -349,5 +353,211 @@ void main() {
       await expectLater(session.resumeSession(), throwsStateError);
       expect(providerCalls, 2);
     });
+  });
+
+  group('LiveSession Live 3.8 payloads and lifecycle', () {
+    test(
+      'setup includes thinkingConfig and function behavior when set and omits when null',
+      () async {
+        final channels = <FakeWebSocketChannel>[];
+        final sessionWithOptions = await LiveSession.create(
+          uri: 'wss://example.com/ws',
+          headersProvider: () async => const {},
+          modelString: 'projects/p/models/gemini-3.8-live-extended-thinking',
+          liveGenerationConfig: LiveGenerationConfig(
+            responseModalities: [ResponseModalities.audio],
+            thinkingConfig: ThinkingConfig.withThinkingLevel(
+              ThinkingLevel.high,
+              includeThoughts: true,
+            ),
+          ),
+          tools: [
+            Tool.functionDeclarations([
+              FunctionDeclaration(
+                'get_weather',
+                'Gets the weather.',
+                parameters: {'city': Schema.string()},
+                behavior: LiveFunctionBehavior.nonBlocking,
+              ),
+            ]),
+          ],
+          connector: (uri, headers) {
+            final channel = FakeWebSocketChannel();
+            channels.add(channel);
+            return channel;
+          },
+        );
+
+        final setupPayload =
+            json.decode(channels.first.sentMessages.single as String)
+                as Map<String, Object?>;
+        final setup = setupPayload['setup']! as Map<String, Object?>;
+        expect(setup['generation_config'], {
+          'responseModalities': ['AUDIO'],
+          'thinkingConfig': {'thinkingLevel': 'HIGH', 'includeThoughts': true},
+        });
+        final tools = setup['tools']! as List<Object?>;
+        final decls =
+            (tools.single! as Map<String, Object?>)['functionDeclarations']!
+                as List<Object?>;
+        expect(
+          (decls.single! as Map<String, Object?>)['behavior'],
+          'NON_BLOCKING',
+        );
+        await sessionWithOptions.close();
+
+        final sessionWithoutOptions = await LiveSession.create(
+          uri: 'wss://example.com/ws',
+          headersProvider: () async => const {},
+          modelString: 'projects/p/models/gemini-3.8-live',
+          liveGenerationConfig: LiveGenerationConfig(
+            responseModalities: [ResponseModalities.audio],
+          ),
+          tools: [
+            Tool.functionDeclarations([
+              FunctionDeclaration(
+                'get_weather',
+                'Gets the weather.',
+                parameters: {'city': Schema.string()},
+              ),
+            ]),
+          ],
+          connector: (uri, headers) {
+            final channel = FakeWebSocketChannel();
+            channels.add(channel);
+            return channel;
+          },
+        );
+
+        final setupWithout =
+            (json.decode(channels[1].sentMessages.single as String)
+                    as Map<String, Object?>)['setup']!
+                as Map<String, Object?>;
+        final genConfigWithout =
+            setupWithout['generation_config']! as Map<String, Object?>;
+        expect(genConfigWithout.containsKey('thinkingConfig'), isFalse);
+        final declsWithout =
+            ((setupWithout['tools']! as List<Object?>).single!
+                    as Map<String, Object?>)['functionDeclarations']!
+                as List<Object?>;
+        expect(
+          (declsWithout.single! as Map<String, Object?>).containsKey(
+            'behavior',
+          ),
+          isFalse,
+        );
+        await sessionWithoutOptions.close();
+      },
+    );
+
+    test(
+      'sendToolResponse includes scheduling when set and omits when null',
+      () async {
+        final fakeWs = FakeWebSocketChannel();
+        final session = LiveSession.forTesting(fakeWs);
+
+        await session.sendToolResponse([
+          const FunctionResponse(
+            'get_weather',
+            {'forecast': 'Sunny'},
+            id: 'call_1',
+            scheduling: FunctionResponseScheduling.interrupt,
+          ),
+          const FunctionResponse('log_event', {'ok': true}, id: 'call_2'),
+        ]);
+
+        final payload =
+            json.decode(fakeWs.sentMessages.single as String)
+                as Map<String, Object?>;
+        expect(payload, {
+          'toolResponse': {
+            'functionResponses': [
+              {
+                'name': 'get_weather',
+                'response': {'forecast': 'Sunny'},
+                'id': 'call_1',
+                'scheduling': 'INTERRUPT',
+              },
+              {
+                'name': 'log_event',
+                'response': {'ok': true},
+                'id': 'call_2',
+              },
+            ],
+          },
+        });
+        final second =
+            ((payload['toolResponse']!
+                        as Map<String, Object?>)['functionResponses']!
+                    as List<Object?>)[1]!
+                as Map<String, Object?>;
+        expect(second.containsKey('scheduling'), isFalse);
+      },
+    );
+
+    test(
+      'receive keeps yielding past intermediate IN_PROGRESS turnComplete until IDLE',
+      () async {
+        final fakeWs = FakeWebSocketChannel();
+        final session = LiveSession.forTesting(fakeWs);
+
+        final messages = <LiveServerMessage>[];
+        final completer = Completer<void>();
+        final subscription = session.receive().listen((response) {
+          messages.add(response.message);
+          if (messages.length == 3) {
+            completer.complete();
+          }
+        });
+
+        fakeWs.emit(
+          json.encode({
+            'serverContent': {
+              'turnComplete': true,
+              'interactionStatus': 'IN_PROGRESS',
+            },
+          }),
+        );
+        fakeWs.emit(
+          json.encode({
+            'toolCall': {
+              'functionCalls': [
+                {
+                  'id': 'call_1',
+                  'name': 'get_weather',
+                  'args': {'city': 'Seattle'},
+                },
+              ],
+            },
+          }),
+        );
+        fakeWs.emit(
+          json.encode({
+            'serverContent': {
+              'turnComplete': true,
+              'interactionStatus': 'IDLE',
+            },
+          }),
+        );
+
+        await completer.future.timeout(const Duration(seconds: 5));
+        expect(messages[0], isA<LiveServerContent>());
+        expect(
+          (messages[0] as LiveServerContent).interactionStatus,
+          InteractionStatus.inProgress,
+        );
+        expect((messages[0] as LiveServerContent).turnComplete, isTrue);
+        expect(messages[1], isA<LiveServerToolCall>());
+        expect(messages[2], isA<LiveServerContent>());
+        expect(
+          (messages[2] as LiveServerContent).interactionStatus,
+          InteractionStatus.idle,
+        );
+        expect((messages[2] as LiveServerContent).turnComplete, isTrue);
+
+        await subscription.cancel();
+        fakeWs.close();
+      },
+    );
   });
 }
