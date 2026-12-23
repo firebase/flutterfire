@@ -362,6 +362,28 @@ void setupQueryTests() {
         expect(events[1].snapshot.value, 'bar');
         expect(events[1].type, DatabaseEventType.childAdded);
       });
+
+      test('snapshot.ref points at the child', () async {
+        await ref.set({
+          'alice': {'age': 30},
+          'bob': {'age': 25},
+        });
+
+        final event = await ref.onChildAdded.first;
+
+        expect(event.snapshot.key, 'alice');
+        expect(event.snapshot.ref.path, '${ref.path}/alice');
+        expect(event.snapshot.child('age').ref.path, '${ref.path}/alice/age');
+        // Value events stay at the queried location.
+        expect((await ref.onValue.first).snapshot.ref.path, ref.path);
+
+        // Removing through the event's ref must not wipe the queried location.
+        await event.snapshot.ref.remove();
+        final remaining = await ref.get();
+        expect(remaining.value, {
+          'bob': {'age': 25},
+        });
+      });
     });
 
     group('onChildRemoved', () {
