@@ -221,6 +221,34 @@ final class CodeExecution {
   Map<String, Object> toJson() => {};
 }
 
+/// Defines the execution behavior of a [FunctionDeclaration] in a Live API
+/// session.
+///
+/// Applies only to Live API sessions. When [FunctionDeclaration.behavior] is
+/// omitted (`null`), the server uses the model's default behavior.
+///
+/// > Warning: For Firebase AI Logic, non-blocking function calling in the Live
+/// API is in Public Preview, which means that the feature is not subject to any
+/// SLA or deprecation policy and could change in backwards-incompatible ways.
+enum LiveFunctionBehavior {
+  /// The model waits to receive the [FunctionResponse] before continuing the
+  /// conversation.
+  ///
+  /// Not supported by all models.
+  blocking('BLOCKING'),
+
+  /// The model does not wait to receive the [FunctionResponse] and handles
+  /// responses asynchronously as they become available while maintaining the
+  /// conversation.
+  nonBlocking('NON_BLOCKING');
+
+  const LiveFunctionBehavior(this._jsonString);
+  final String _jsonString;
+
+  /// Convert to json object.
+  String toJson() => _jsonString;
+}
+
 /// Structured representation of a function declaration as defined by the
 /// [OpenAPI 3.03 specification](https://spec.openapis.org/oas/v3.0.3).
 ///
@@ -234,6 +262,7 @@ class FunctionDeclaration {
     this.description, {
     required Map<String, Schema> parameters,
     List<String> optionalParameters = const [],
+    this.behavior,
   }) : _schemaObject = parameters.values.any((s) => s is JSONSchema)
            ? JSONSchema.object(
                properties: parameters.cast<String, JSONSchema>(),
@@ -253,6 +282,15 @@ class FunctionDeclaration {
   /// A brief description of the function.
   final String description;
 
+  /// Optional execution behavior for Live API sessions
+  /// ([LiveFunctionBehavior.blocking] or [LiveFunctionBehavior.nonBlocking]).
+  ///
+  /// When omitted (`null`), the server uses the model's default behavior.
+  /// Applies only to Live API sessions.
+  ///
+  /// This feature is in Public Preview.
+  final LiveFunctionBehavior? behavior;
+
   final Schema _schemaObject;
 
   /// Convert to json object.
@@ -263,6 +301,7 @@ class FunctionDeclaration {
       'parametersJsonSchema': _schemaObject.toJson()
     else
       'parameters': _schemaObject.toJson(),
+    if (behavior case final behavior?) 'behavior': behavior.toJson(),
   };
 }
 
@@ -274,13 +313,18 @@ final class AutoFunctionDeclaration extends FunctionDeclaration {
   /// - [description]: A brief description of the function.
   /// - [parameters]: The parameters of the function as a map of names to
   ///   [Schema] objects.
+  /// - [optionalParameters]: Parameter names that are optional.
   /// - [callable]: The actual function implementation.
+  /// - [behavior]: Optional execution behavior for Live API sessions. When
+  ///   omitted (`null`), the server uses the model's default behavior. This
+  ///   feature is in Public Preview.
   AutoFunctionDeclaration({
     required String name,
     required String description,
     required Map<String, Schema> parameters,
     List<String> optionalParameters = const [],
     required this.callable,
+    super.behavior,
   }) : super(
          name,
          description,
