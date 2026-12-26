@@ -294,10 +294,7 @@ cloud_firestore_windows::FirestoreCodec::ReadValueOfType(
         int64_t size = 104857600;
 
         if (map.count("cacheSizeBytes")) {
-          int64_t cacheSizeBytes = std::get<int64_t>(map["cacheSizeBytes"]);
-          if (cacheSizeBytes != -1) {
-            size = cacheSizeBytes;
-          }
+          size = std::get<int64_t>(map["cacheSizeBytes"]);
         }
 
         settings.set_persistence_enabled(persistEnabled);
