@@ -134,7 +134,9 @@ final class ChatSession {
             result = e.toString();
           }
           functionResponses.add(
-            FunctionResponse(functionCall.name, {'result': result}),
+            FunctionResponse(functionCall.name, {
+              'result': result,
+            }, id: functionCall.id),
           );
         }
         requestHistory.add(Content('user', functionResponses));
@@ -223,7 +225,9 @@ final class ChatSession {
             } catch (e) {
               result = e.toString();
             }
-            return FunctionResponse(functionCall.name, {'result': result});
+            return FunctionResponse(functionCall.name, {
+              'result': result,
+            }, id: functionCall.id);
           });
           final functionResponseParts = await Future.wait(
             functionResponseFutures,

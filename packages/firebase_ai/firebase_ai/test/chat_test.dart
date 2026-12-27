@@ -241,5 +241,81 @@ void main() {
         );
       },
     );
+
+    for (final stream in [false, true]) {
+      test('auto function responses keep the function call ids '
+          '(stream: $stream)', () async {
+        final client = ClientController();
+        final model = createModelWithClient(
+          app: app,
+          useAgentPlatform: true,
+          model: defaultModelName,
+          client: client.client,
+          location: 'us-central1',
+          tools: [
+            Tool.functionDeclarations([
+              AutoFunctionDeclaration(
+                name: 'getValue',
+                description: 'Returns a value.',
+                parameters: {},
+                callable: (args) async => {'value': 42},
+              ),
+            ]),
+          ],
+        );
+        final chat = model.startChat();
+        final functionCalls = <String, Object?>{
+          'candidates': [
+            {
+              'content': {
+                'role': 'model',
+                'parts': [
+                  for (final id in ['call-1', 'call-2'])
+                    {
+                      'functionCall': {
+                        'id': id,
+                        'name': 'getValue',
+                        'args': <String, Object?>{},
+                      },
+                    },
+                ],
+              },
+            },
+          ],
+        };
+        final message = Content.text('Call getValue twice.');
+        List<Object?>? sentIds;
+        void verifyFollowUp(Uri _, Map<String, Object?> request) {
+          final contents = request['contents']! as List<Object?>;
+          final parts = (contents.last! as Map)['parts'] as List<Object?>;
+          sentIds = [
+            for (final part in parts)
+              ((part! as Map)['functionResponse'] as Map)['id'],
+          ];
+        }
+
+        if (stream) {
+          await client.checkStreamRequest(
+            () => client.checkStreamRequest(
+              () => chat.sendMessageStream(message).drain<void>(),
+              responses: [arbitraryGenerateContentResponse],
+              verifyRequest: verifyFollowUp,
+            ),
+            responses: [functionCalls],
+          );
+        } else {
+          await client.checkRequest(
+            () => client.checkRequest(
+              () => chat.sendMessage(message),
+              response: arbitraryGenerateContentResponse,
+              verifyRequest: verifyFollowUp,
+            ),
+            response: functionCalls,
+          );
+        }
+
+        expect(sentIds, ['call-1', 'call-2']);
+      });
+    }
   });
 }
