@@ -7,7 +7,8 @@
 /// Test-only channel used by `integration_test/e2e_test.dart`.
 ///
 /// Opens a URL through the app delegate or the scene delegate the same way iOS
-/// does when a sign-in redirect returns to the app, without a browser.
+/// does when a sign-in redirect returns to the app, without a browser. Also closes
+/// the web flow the native SDK opens for OAuth providers.
 @interface AuthCallbackURLTestChannel : NSObject
 
 + (void)registerWithRegistrar:(NSObject<FlutterPluginRegistrar>*)registrar;

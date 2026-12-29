@@ -11,6 +11,7 @@ import 'package:firebase_auth_example/firebase_options.dart';
 
 import 'auth_callback_url_e2e_test.dart' as auth_callback_url_tests;
 import 'auth_emulator_web_e2e_test.dart' as auth_emulator_web_tests;
+import 'facebook_provider_e2e_test.dart' as facebook_provider_tests;
 import 'firebase_auth_instance_e2e_test.dart' as instance_tests;
 import 'firebase_auth_multi_factor_e2e_test.dart' as multi_factor_tests;
 import 'firebase_auth_user_e2e_test.dart' as user_tests;
@@ -90,5 +91,6 @@ void main() {
     totp_generate_secret_tests.main();
     auth_emulator_web_tests.main();
     auth_callback_url_tests.main();
+    facebook_provider_tests.main();
   });
 }

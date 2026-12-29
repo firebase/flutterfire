@@ -7,6 +7,7 @@
 #import <objc/runtime.h>
 
 @import FirebaseCore;
+@import SafariServices;
 
 /// A URL context carrying a chosen URL, as UIKit passes to
 /// `scene:openURLContexts:`.
@@ -41,6 +42,10 @@
       [FlutterMethodChannel methodChannelWithName:@"tests/auth_callback_url"
                                   binaryMessenger:[registrar messenger]];
   [channel setMethodCallHandler:^(FlutterMethodCall *call, FlutterResult result) {
+    if ([call.method isEqualToString:@"cancelWebFlow"]) {
+      [self cancelWebFlow:result];
+      return;
+    }
     NSURL *url = [NSURL URLWithString:call.arguments[@"url"]];
     BOOL withoutDefaultApp = [call.arguments[@"withoutDefaultApp"] boolValue];
     if (url == nil) {
@@ -82,6 +87,49 @@ static FIRApp *AuthCallbackURLTestNoDefaultApp(id self, SEL _cmd) { return nil; 
   IMP original = method_setImplementation(defaultApp, (IMP)AuthCallbackURLTestNoDefaultApp);
   block();
   method_setImplementation(defaultApp, original);
+}
+
+/// Waits for the SDK to present its web flow, then does what the Done button does:
+/// dismisses it and tells its delegate.
++ (void)cancelWebFlow:(FlutterResult)result {
+  __block NSInteger attempts = 150;
+  [NSTimer scheduledTimerWithTimeInterval:0.1
+                                  repeats:YES
+                                    block:^(NSTimer *timer) {
+                                      SFSafariViewController *safari = [self presentedWebFlow];
+                                      if (safari != nil) {
+                                        [timer invalidate];
+                                        [safari
+                                            dismissViewControllerAnimated:NO
+                                                               completion:^{
+                                                                 [safari.delegate
+                                                                     safariViewControllerDidFinish:
+                                                                         safari];
+                                                                 result(nil);
+                                                               }];
+                                      } else if (--attempts == 0) {
+                                        [timer invalidate];
+                                        result([FlutterError
+                                            errorWithCode:@"no-web-flow"
+                                                  message:@"The web flow was never presented"
+                                                  details:nil]);
+                                      }
+                                    }];
+}
+
+/// The web flow on screen, or nil while there is none or it is still animating.
++ (SFSafariViewController *)presentedWebFlow {
+  for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+    if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+    for (UIWindow *window in ((UIWindowScene *)scene).windows) {
+      UIViewController *presented = window.rootViewController.presentedViewController;
+      if ([presented isKindOfClass:[SFSafariViewController class]] && !presented.isBeingPresented &&
+          !presented.isBeingDismissed) {
+        return (SFSafariViewController *)presented;
+      }
+    }
+  }
+  return nil;
 }
 
 /// Returns what the app delegate returns to iOS.
