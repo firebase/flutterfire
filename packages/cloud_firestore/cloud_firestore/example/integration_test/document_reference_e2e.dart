@@ -788,22 +788,18 @@ void runDocumentReferenceTests() {
         );
       }
 
-      test(
-        'applies consecutive set() calls in order',
-        () async {
-          final collection = await initializeCollection('set');
+      test('applies consecutive set() calls in order', () async {
+        final collection = await initializeCollection('set');
 
-          await Future.wait([
-            for (var i = 0; i < documentCount; i++) ...[
-              collection.doc('$i').set({'value': 'old'}),
-              collection.doc('$i').set({'value': 'new'}),
-            ],
-          ]);
+        await Future.wait([
+          for (var i = 0; i < documentCount; i++) ...[
+            collection.doc('$i').set({'value': 'old'}),
+            collection.doc('$i').set({'value': 'new'}),
+          ],
+        ]);
 
-          await expectAllValues(collection, 'new');
-        },
-        timeout: const Timeout.factor(3),
-      );
+        await expectAllValues(collection, 'new');
+      }, timeout: const Timeout.factor(3));
 
       test('applies consecutive batches in order', () async {
         final collection = await initializeCollection('batch');
@@ -824,26 +820,22 @@ void runDocumentReferenceTests() {
         await expectAllValues(collection, 'new');
       }, timeout: const Timeout.factor(3));
 
-      test(
-        'applies mixed set(), update() and delete() in order',
-        () async {
-          final collection = await initializeCollection('mixed');
+      test('applies mixed set(), update() and delete() in order', () async {
+        final collection = await initializeCollection('mixed');
 
-          // An update that overtakes its set() fails with `not-found`.
-          await Future.wait([
-            for (var i = 0; i < documentCount; i++) ...[
-              collection.doc('$i').set({'value': 0}),
-              collection.doc('$i').update({'value': 1}),
-              collection.doc('$i').delete(),
-              collection.doc('$i').set({'value': 2}),
-              collection.doc('$i').update({'value': 3}),
-            ],
-          ]);
+        // An update that overtakes its set() fails with `not-found`.
+        await Future.wait([
+          for (var i = 0; i < documentCount; i++) ...[
+            collection.doc('$i').set({'value': 0}),
+            collection.doc('$i').update({'value': 1}),
+            collection.doc('$i').delete(),
+            collection.doc('$i').set({'value': 2}),
+            collection.doc('$i').update({'value': 3}),
+          ],
+        ]);
 
-          await expectAllValues(collection, 3);
-        },
-        timeout: const Timeout.factor(3),
-      );
+        await expectAllValues(collection, 3);
+      }, timeout: const Timeout.factor(3));
 
       test(
         'applies offline writes in order without waiting for the server',
