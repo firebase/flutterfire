@@ -94,7 +94,17 @@ extension FLTFirebaseAuthPlugin: FirebaseAuthUserHostApi {
             code: "unsupported-platform", message: "linkWithProvider is not supported on macOS",
             details: nil)))
     #else
-      authProvider = OAuthProvider(providerID: signInProvider.providerId)
+      if isFacebookProviderUnsupported(signInProvider, auth: auth) {
+        completion(
+          .failure(
+            FlutterError(
+              code: "provider-link-failure",
+              message:
+                "Facebook provider requires the Facebook SDK and linking with 'linkWithCredential()' API.",
+              details: [:])))
+        return
+      }
+      authProvider = OAuthProvider(providerID: signInProvider.providerId, auth: auth)
       if let scopes = signInProvider.scopes {
         authProvider?.scopes = scopes.compactMap { $0 }
       }
@@ -160,7 +170,17 @@ extension FLTFirebaseAuthPlugin: FirebaseAuthUserHostApi {
             code: "unsupported-platform",
             message: "reauthenticateWithProvider is not supported on macOS", details: nil)))
     #else
-      authProvider = OAuthProvider(providerID: signInProvider.providerId)
+      if isFacebookProviderUnsupported(signInProvider, auth: auth) {
+        completion(
+          .failure(
+            FlutterError(
+              code: "reauthentication-failure",
+              message:
+                "Facebook provider requires the Facebook SDK and reauthenticating with 'reauthenticateWithCredential()' API.",
+              details: [:])))
+        return
+      }
+      authProvider = OAuthProvider(providerID: signInProvider.providerId, auth: auth)
       if let scopes = signInProvider.scopes {
         authProvider?.scopes = scopes.compactMap { $0 }
       }

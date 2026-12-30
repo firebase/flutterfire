@@ -53,6 +53,11 @@ public class FLTFirebaseAuthPlugin: NSObject, FlutterPlugin, FLTFirebasePluginPr
 
   static var credentialsMap: [NSNumber: AuthCredential] = [:]
 
+  /// The `Auth` instances connected to the emulator, which the SDK does not expose. An app that is
+  /// deleted and configured again gets a new `Auth` without the emulator, so this holds instances
+  /// rather than app names.
+  static let authsUsingEmulator = NSHashTable<Auth>.weakObjects()
+
   init(messenger: FlutterBinaryMessenger) {
     self.messenger = messenger
     super.init()
@@ -750,6 +755,7 @@ public class FLTFirebaseAuthPlugin: NSObject, FlutterPlugin, FLTFirebasePluginPr
   ) {
     let auth = getFIRAuthFromPigeon(app)
     auth.useEmulator(withHost: host, port: Int(port))
+    Self.authsUsingEmulator.add(auth)
     emulatorConfigs[app.appName] = ["host": host, "port": Int(port)]
     completion(.success(()))
   }
@@ -963,6 +969,12 @@ public class FLTFirebaseAuthPlugin: NSObject, FlutterPlugin, FLTFirebasePluginPr
     }
   }
 
+  /// Whether creating an `OAuthProvider` for `signInProvider` would terminate the app: the SDK calls
+  /// `fatalError` for Facebook unless `auth` uses the emulator.
+  func isFacebookProviderUnsupported(_ signInProvider: InternalSignInProvider, auth: Auth) -> Bool {
+    signInProvider.providerId == kSignInMethodFacebook && !Self.authsUsingEmulator.contains(auth)
+  }
+
   func signInWithProvider(
     app: AuthPigeonFirebaseApp, signInProvider: InternalSignInProvider,
     completion: @escaping (Result<InternalUserCredential, Error>) -> Void
@@ -991,6 +1003,16 @@ public class FLTFirebaseAuthPlugin: NSObject, FlutterPlugin, FLTFirebasePluginPr
             code: "unsupported-platform", message: "signInWithProvider is not supported on macOS",
             details: nil)))
     #else
+      if isFacebookProviderUnsupported(signInProvider, auth: auth) {
+        completion(
+          .failure(
+            FlutterError(
+              code: "sign-in-failure",
+              message:
+                "Facebook sign-in requires the Facebook SDK and signing in with 'signInWithCredential()' API.",
+              details: [:])))
+        return
+      }
       authProvider = OAuthProvider(providerID: signInProvider.providerId, auth: auth)
       if let scopes = signInProvider.scopes {
         authProvider?.scopes = scopes.compactMap { $0 }
