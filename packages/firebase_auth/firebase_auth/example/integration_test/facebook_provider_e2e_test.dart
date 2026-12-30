@@ -28,27 +28,36 @@ void main() {
   // process when an OAuthProvider is created for Facebook. The rest of the
   // suite connects [DEFAULT] to the emulator, so these tests use a named app.
   group('FacebookAuthProvider', () {
-    late FirebaseApp app;
-    late FirebaseAuth auth;
-
-    Future<void> initializeNamedApp() async {
-      app = await Firebase.initializeApp(
+    Future<FirebaseAuth> initializeNamedApp() async {
+      final app = await Firebase.initializeApp(
         name: _appName,
         options: Firebase.app().options.copyWith(
           iosClientId: _registeredClientId,
         ),
       );
-      auth = FirebaseAuth.instanceFor(app: app);
+      return FirebaseAuth.instanceFor(app: app);
     }
 
-    Future<void> useEmulator() =>
-        auth.useAuthEmulator(testEmulatorHost, testEmulatorPort);
+    Future<FirebaseAuth> initializeNamedAppWithEmulator() async {
+      final auth = await initializeNamedApp();
+      await auth.useAuthEmulator(testEmulatorHost, testEmulatorPort);
+      return auth;
+    }
 
-    setUp(initializeNamedApp);
+    Future<User> signInAnonymously(FirebaseAuth auth) async {
+      final user = (await auth.signInAnonymously()).user;
+      if (user == null) {
+        fail('No user after signing in anonymously');
+      }
+      return user;
+    }
 
     tearDown(() async {
-      await auth.signOut();
-      await app.delete();
+      final namedApps = Firebase.apps.where((app) => app.name == _appName);
+      for (final app in namedApps.toList()) {
+        await FirebaseAuth.instanceFor(app: app).signOut();
+        await app.delete();
+      }
     });
 
     group('without the Auth emulator', () {
@@ -56,11 +65,15 @@ void main() {
       /// is restored from the keychain, but the new native `Auth` instance does
       /// not use the emulator.
       Future<User> signedInUser() async {
-        await useEmulator();
-        await auth.signInAnonymously();
-        await app.delete();
-        await initializeNamedApp();
-        return auth.currentUser!;
+        final emulatorAuth = await initializeNamedAppWithEmulator();
+        await signInAnonymously(emulatorAuth);
+        await emulatorAuth.app.delete();
+
+        final user = (await initializeNamedApp()).currentUser;
+        if (user == null) {
+          fail('The user was not restored');
+        }
+        return user;
       }
 
       Matcher throwsFacebookError(String code, String supportedMethod) =>
@@ -78,6 +91,7 @@ void main() {
           );
 
       test('signInWithProvider() throws instead of crashing', () async {
+        final auth = await initializeNamedApp();
         await expectLater(
           auth.signInWithProvider(FacebookAuthProvider()),
           throwsFacebookError('sign-in-failure', 'signInWithCredential'),
@@ -105,8 +119,6 @@ void main() {
     });
 
     group('with the Auth emulator', () {
-      setUp(useEmulator);
-
       /// Expects [flow] to open the web flow, then closes it as a user would.
       Future<void> expectOpensWebFlow(
         Future<UserCredential> Function() flow,
@@ -126,20 +138,23 @@ void main() {
       }
 
       test('signInWithProvider() opens the web flow', () async {
+        final auth = await initializeNamedAppWithEmulator();
         await expectOpensWebFlow(
           () => auth.signInWithProvider(FacebookAuthProvider()),
         );
       });
 
       test('linkWithProvider() opens the web flow', () async {
-        final user = (await auth.signInAnonymously()).user!;
+        final auth = await initializeNamedAppWithEmulator();
+        final user = await signInAnonymously(auth);
         await expectOpensWebFlow(
           () => user.linkWithProvider(FacebookAuthProvider()),
         );
       });
 
       test('reauthenticateWithProvider() opens the web flow', () async {
-        final user = (await auth.signInAnonymously()).user!;
+        final auth = await initializeNamedAppWithEmulator();
+        final user = await signInAnonymously(auth);
         await expectOpensWebFlow(
           () => user.reauthenticateWithProvider(FacebookAuthProvider()),
         );
