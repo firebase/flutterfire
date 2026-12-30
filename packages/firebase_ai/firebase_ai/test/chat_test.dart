@@ -286,12 +286,12 @@ void main() {
         final message = Content.text('Call getValue twice.');
         List<Object?>? sentIds;
         void verifyFollowUp(Uri _, Map<String, Object?> request) {
-          final contents = request['contents']! as List<Object?>;
-          final parts = (contents.last! as Map)['parts'] as List<Object?>;
-          sentIds = [
-            for (final part in parts)
-              ((part! as Map)['functionResponse'] as Map)['id'],
-          ];
+          if (request case {'contents': [..., {'parts': final List parts}]}) {
+            sentIds = [
+              for (final part in parts)
+                if (part case {'functionResponse': {'id': final id}}) id,
+            ];
+          }
         }
 
         if (stream) {
