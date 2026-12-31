@@ -98,6 +98,8 @@ jobs:
       package-scope: 'firebase_app_check*'
       cache-key-suffix: 'app_check'
       native-config-args: '--live-tier-plist=app_check'
+      native-test-package: 'packages/firebase_app_check/firebase_app_check/macos/firebase_app_check'
+      native-test-identifier: 'AppCheckProviderWrapperTests'
       inject-config-secrets: true
       use-firebase-emulators: false
       nightly_test_mode: ${{ inputs.nightly_test_mode == true }}

@@ -364,7 +364,27 @@ class FlutterAppCheckProviderFactory: NSObject, AppCheckProviderFactory {
 }
 
 class AppCheckProviderWrapper: NSObject, AppCheckProvider {
-  private var delegateProvider: (any AppCheckProvider)?
+  private let lock = NSLock()
+  private var lockedDelegateProvider: (any AppCheckProvider)?
+
+  /// `activate()` replaces the provider on the main thread while the App Check
+  /// SDK can be requesting a token from a background thread, so every access
+  /// goes through `lock`.
+  var delegateProvider: (any AppCheckProvider)? {
+    get {
+      lock.lock()
+      defer { lock.unlock() }
+      return lockedDelegateProvider
+    }
+    set {
+      lock.lock()
+      let previous = lockedDelegateProvider
+      lockedDelegateProvider = newValue
+      lock.unlock()
+      // Release the replaced provider outside the lock.
+      _ = previous
+    }
+  }
 
   func configure(
     app: FirebaseApp,
