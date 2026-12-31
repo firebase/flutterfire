@@ -755,5 +755,115 @@ void runDocumentReferenceTests() {
         expect(querySnapshot.docs.first.data()['name'], 'test');
       });
     });
+
+    // Regression tests for https://github.com/firebase/flutterfire/issues/19097
+    // The writes are deliberately not awaited one by one: they must be applied
+    // in the order they were issued.
+    group('write ordering', () {
+      const documentCount = 100;
+
+      Future<CollectionReference<Map<String, dynamic>>> initializeCollection(
+        String id,
+      ) async {
+        final collection = firestore.collection(
+          'flutter-tests/write-ordering/$id',
+        );
+        final existing = await collection.get();
+        await Future.wait(existing.docs.map((doc) => doc.reference.delete()));
+        return collection;
+      }
+
+      Future<void> expectAllValues(
+        CollectionReference<Map<String, dynamic>> collection,
+        Object expected, {
+        Source source = Source.server,
+      }) async {
+        final snapshot = await collection.get(GetOptions(source: source));
+        expect(snapshot.docs, hasLength(documentCount));
+        expect(
+          snapshot.docs
+              .where((doc) => doc.data()['value'] != expected)
+              .map((doc) => doc.id),
+          isEmpty,
+        );
+      }
+
+      test('applies consecutive set() calls in order', () async {
+        final collection = await initializeCollection('set');
+
+        await Future.wait([
+          for (var i = 0; i < documentCount; i++) ...[
+            collection.doc('$i').set({'value': 'old'}),
+            collection.doc('$i').set({'value': 'new'}),
+          ],
+        ]);
+
+        await expectAllValues(collection, 'new');
+      }, timeout: const Timeout.factor(3));
+
+      test('applies consecutive batches in order', () async {
+        final collection = await initializeCollection('batch');
+
+        Future<void> commit(int i, String value) {
+          final batch = firestore.batch()
+            ..set(collection.doc('$i'), {'value': value});
+          return batch.commit();
+        }
+
+        await Future.wait([
+          for (var i = 0; i < documentCount; i++) ...[
+            commit(i, 'old'),
+            commit(i, 'new'),
+          ],
+        ]);
+
+        await expectAllValues(collection, 'new');
+      }, timeout: const Timeout.factor(3));
+
+      test('applies mixed set(), update() and delete() in order', () async {
+        final collection = await initializeCollection('mixed');
+
+        // An update that overtakes its set() fails with `not-found`.
+        await Future.wait([
+          for (var i = 0; i < documentCount; i++) ...[
+            collection.doc('$i').set({'value': 0}),
+            collection.doc('$i').update({'value': 1}),
+            collection.doc('$i').delete(),
+            collection.doc('$i').set({'value': 2}),
+            collection.doc('$i').update({'value': 3}),
+          ],
+        ]);
+
+        await expectAllValues(collection, 3);
+      }, timeout: const Timeout.factor(3));
+
+      test(
+        'applies offline writes in order without waiting for the server',
+        () async {
+          final collection = await initializeCollection('offline');
+
+          await firestore.disableNetwork();
+          final writes = <Future<void>>[];
+          try {
+            for (var i = 0; i < documentCount; i++) {
+              writes
+                ..add(collection.doc('$i').set({'value': 'old'}))
+                ..add(collection.doc('$i').set({'value': 'new'}));
+            }
+
+            // None of the writes can complete yet, but a read issued after them
+            // must already see them.
+            await expectAllValues(collection, 'new', source: Source.cache);
+          } finally {
+            await firestore.enableNetwork();
+          }
+
+          await Future.wait(writes);
+          await expectAllValues(collection, 'new');
+        },
+        timeout: const Timeout.factor(3),
+        skip: kIsWeb,
+      );
+    });
   });
 }
