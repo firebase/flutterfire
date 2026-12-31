@@ -27,7 +27,32 @@ if(existing_version VERSION_EQUAL FIREBASE_SDK_VERSION)
 else()
     set(firebase_sdk_url "https://dl.google.com/firebase/sdk/cpp/firebase_cpp_sdk_windows_${FIREBASE_SDK_VERSION}.zip")
     set(firebase_sdk_filename "${CMAKE_BINARY_DIR}/firebase_cpp_sdk_windows_${FIREBASE_SDK_VERSION}.zip")
-    set(extracted_path "${CMAKE_BINARY_DIR}/extracted")
+    # The directory name carries the SDK version, like the zip, so a build
+    # directory that was last used with another FIREBASE_SDK_VERSION extracts
+    # the new SDK instead of reusing the old one. A stamp file in a fixed
+    # directory would not be enough: file(ARCHIVE_EXTRACT) keeps the timestamps
+    # stored in the zip, so the new headers would not look newer than objects
+    # compiled against the old ones. A new path changes the compile and link
+    # commands, which makes the build system run them again.
+    set(extracted_path "${CMAKE_BINARY_DIR}/extracted_${FIREBASE_SDK_VERSION}")
+
+    # Remove what other SDK versions left in the build directory (a zip of
+    # about 1 GB and several GB of extracted files each), and the unversioned
+    # "extracted" directory that this file used before.
+    file(GLOB stale_sdk_entries RELATIVE "${CMAKE_BINARY_DIR}"
+         "${CMAKE_BINARY_DIR}/extracted_[0-9]*"
+         "${CMAKE_BINARY_DIR}/firebase_cpp_sdk_windows_[0-9]*.zip"
+         "${CMAKE_BINARY_DIR}/firebase_cpp_sdk_windows_[0-9]*.zip.part")
+    list(APPEND stale_sdk_entries "extracted" "extracted.part")
+    foreach(stale_sdk_entry IN LISTS stale_sdk_entries)
+        if(NOT stale_sdk_entry STREQUAL "extracted_${FIREBASE_SDK_VERSION}"
+           AND NOT stale_sdk_entry STREQUAL "firebase_cpp_sdk_windows_${FIREBASE_SDK_VERSION}.zip"
+           AND EXISTS "${CMAKE_BINARY_DIR}/${stale_sdk_entry}")
+            message(STATUS "Removing unused Firebase SDK cache ${stale_sdk_entry}")
+            file(REMOVE_RECURSE "${CMAKE_BINARY_DIR}/${stale_sdk_entry}")
+        endif()
+    endforeach()
+
     # Download and extract under temporary names and rename only once each step
     # has finished, so a build that is interrupted or fails half way does not
     # leave a partial zip or a partial SDK that later builds take as the cache.
