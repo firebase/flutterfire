@@ -126,6 +126,76 @@ void main() {
       await responses.drain<void>();
     });
 
+    test('ignores a blocked prompt when streaming', () async {
+      final (client, model) = createModel('models/$defaultModelName');
+      final chat = model.startChat();
+      final responses = await client.checkStreamRequest(
+        () async => chat.sendMessageStream(Content.text('Some prompt')),
+        verifyRequest: (_, __) {},
+        responses: [
+          {
+            'promptFeedback': {'blockReason': 'SAFETY', 'safetyRatings': []},
+          },
+        ],
+      );
+      final received = await responses.toList();
+
+      expect(received, hasLength(1));
+      expect(received.single.candidates, isEmpty);
+      expect(received.single.promptFeedback?.blockReason, BlockReason.safety);
+      expect(chat.history, isEmpty);
+    });
+
+    test('skips streamed chunks without a candidate in history', () async {
+      final (client, model) = createModel('models/$defaultModelName');
+      final chat = model.startChat();
+      final responses = await client.checkStreamRequest(
+        () async => chat.sendMessageStream(Content.text('Some prompt')),
+        verifyRequest: (_, __) {},
+        responses: [
+          {
+            'candidates': [
+              {
+                'content': {
+                  'role': 'model',
+                  'parts': [
+                    {'text': 'Some response'},
+                  ],
+                },
+              },
+            ],
+          },
+          {
+            'usageMetadata': {
+              'promptTokenCount': 2,
+              'candidatesTokenCount': 2,
+              'totalTokenCount': 4,
+            },
+          },
+        ],
+      );
+      await responses.drain<void>();
+
+      expect(chat.history, hasLength(2));
+      expect(
+        chat.history.last,
+        matchesContent(Content.model([const TextPart('Some response')])),
+      );
+    });
+
+    test('completes without an error when the stream is empty', () async {
+      final (client, model) = createModel('models/$defaultModelName');
+      final chat = model.startChat();
+      final responses = await client.checkStreamRequest(
+        () async => chat.sendMessageStream(Content.text('Some prompt')),
+        verifyRequest: (_, __) {},
+        responses: [],
+      );
+
+      expect(await responses.toList(), isEmpty);
+      expect(chat.history, isEmpty);
+    });
+
     test('forwards generation config', () async {
       final (client, model) = createModel('models/$defaultModelName');
       final chat = model.startChat(

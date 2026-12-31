@@ -581,6 +581,28 @@ void main() {
           ]);
         },
       );
+
+      test('child() below a leaf value does not exist', () {
+        final snapshot = MethodChannelDataSnapshot(
+          database.ref('users/alice'),
+          <String, dynamic>{
+            'key': 'alice',
+            'value': <String, dynamic>{'name': 'Alice', 'age': 30},
+            'priority': null,
+            'childKeys': <String>['name', 'age'],
+          },
+        );
+
+        final first = snapshot.child('name/first');
+        expect(first.exists, isFalse);
+        expect(first.value, isNull);
+        expect(snapshot.hasChild('name/first'), isFalse);
+        expect(snapshot.child('name/').value, 'Alice');
+
+        final viaLeaf = snapshot.child('age').child('years');
+        expect(viaLeaf.exists, isFalse);
+        expect(viaLeaf.value, isNull);
+      });
     });
   });
 }
