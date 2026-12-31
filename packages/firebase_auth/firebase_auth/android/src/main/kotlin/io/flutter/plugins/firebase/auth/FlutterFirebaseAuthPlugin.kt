@@ -273,10 +273,6 @@ class FlutterFirebaseAuthPlugin :
   override fun signOut(app: AuthPigeonFirebaseApp, callback: (Result<Unit>) -> Unit) {
     try {
       val firebaseAuth = getAuthFromPigeon(app)
-      if (firebaseAuth.currentUser != null) {
-        FlutterFirebaseMultiFactor.multiFactorUserMap[app.appName]?.remove(
-            firebaseAuth.currentUser!!.uid)
-      }
       firebaseAuth.signOut()
       callback(Result.success(Unit))
     } catch (e: Exception) {
