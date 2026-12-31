@@ -1,3 +1,15 @@
+## 7.3.0
+
+ - **FIX**(cloud_firestore): encode DocumentReference values in query cursors ([#19054](https://github.com/firebase/flutterfire/issues/19054)). ([b8108d67](https://github.com/firebase/flutterfire/commit/b8108d6740690e8d09ccfbf7b1ea6c69a97dd7a9))
+ - **FIX**(cloud_firestore,apple): speed up Swift query snapshot encoding ([#18995](https://github.com/firebase/flutterfire/issues/18995)). ([ef580d77](https://github.com/firebase/flutterfire/commit/ef580d770d341e2b77d1c8ee45d0ed630d9a6371))
+ - **FIX**(firestore,windows): reject empty and reserved field names before the SDK ([#18953](https://github.com/firebase/flutterfire/issues/18953)). ([bbdc38ef](https://github.com/firebase/flutterfire/commit/bbdc38ef60aaf54df632b25d9ddad2c968eab419))
+ - **FIX**(firestore,apple): reuse converted documents in query snapshots ([#18878](https://github.com/firebase/flutterfire/issues/18878)). ([3506f76e](https://github.com/firebase/flutterfire/commit/3506f76e4b5241ae2b930be373f9e927c77362ed))
+ - **FIX**(firestore,apple): do not terminate every Firestore instance when another engine initializes Firebase ([#18990](https://github.com/firebase/flutterfire/issues/18990)). ([de66beef](https://github.com/firebase/flutterfire/commit/de66beef0ed7dd51593915e0d5f430a48a4e5a84))
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+ - **FEAT**(firestore): add web pipeline writes and atomic execute ([#18954](https://github.com/firebase/flutterfire/issues/18954)). ([2847e20a](https://github.com/firebase/flutterfire/commit/2847e20a53085baac9e0c4b8c8ac56d22cce9d92))
+ - **DOCS**(cloud_firestore): document isolate limitations and recommended usage ([#19004](https://github.com/firebase/flutterfire/issues/19004)). ([29833e68](https://github.com/firebase/flutterfire/commit/29833e688a55939689f28de3e4af0c76c85ed9f5))
+
 ## 7.2.0
 
  - **REFACTOR**(firestore,apple): migrate iOS/macOS plugin implementation to Swift ([#18607](https://github.com/firebase/flutterfire/issues/18607)). ([899ff091](https://github.com/firebase/flutterfire/commit/899ff091c3c7fe93668ba6d464042250eb4acb50))

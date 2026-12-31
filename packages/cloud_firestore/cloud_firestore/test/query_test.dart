@@ -3,6 +3,7 @@
 // BSD-style license that can be found in the LICENSE file.
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore_platform_interface/src/method_channel/utils/firestore_message_codec.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -287,6 +288,27 @@ void main() {
         q = q.endAt(['456']);
         expect(q.parameters['endBefore'], isNull);
         expect(q.parameters['endAt'], equals(['456']));
+      });
+
+      test('encodes DocumentReference values', () {
+        final ref = firestore.doc('foo/bar');
+        final q = query!.orderBy('ref');
+        final cursors = {
+          'startAt': q.startAt([ref]),
+          'startAfter': q.startAfter([ref]),
+          'endAt': q.endAt([ref]),
+          'endBefore': q.endBefore([ref]),
+        };
+
+        cursors.forEach((name, cursor) {
+          expect(
+            () => const FirestoreMessageCodec().encodeMessage(
+              cursor.parameters[name],
+            ),
+            returnsNormally,
+            reason: name,
+          );
+        });
       });
     });
 

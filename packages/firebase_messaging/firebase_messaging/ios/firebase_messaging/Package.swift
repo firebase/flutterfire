@@ -7,7 +7,7 @@
 
 import PackageDescription
 
-let libraryVersion = "17.1.0"
+let libraryVersion = "17.2.0"
 
 let package = Package(
   name: "firebase_messaging",
@@ -18,7 +18,7 @@ let package = Package(
     .library(name: "firebase-messaging", targets: ["firebase_messaging"])
   ],
   dependencies: [
-    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.2.0"),
+    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.3.0"),
     .package(name: "firebase_core", path: "../firebase_core"),
     .package(name: "FlutterFramework", path: "../FlutterFramework"),
   ],

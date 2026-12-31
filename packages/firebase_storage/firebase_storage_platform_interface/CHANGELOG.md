@@ -1,3 +1,7 @@
+## 6.1.1
+
+ - **FIX**(storage): keep tasks alive when snapshotEvents listeners cancel, and scope Android task registries per engine ([#18839](https://github.com/firebase/flutterfire/issues/18839)). ([8b10ab2d](https://github.com/firebase/flutterfire/commit/8b10ab2d0cca0d25fa87f113b5feb27d6be59808))
+
 ## 6.1.0
 
  - **FEAT**(android): migrate plugins to built-in Kotlin on Flutter 3.44 ([#18922](https://github.com/firebase/flutterfire/issues/18922)). ([1abe0561](https://github.com/firebase/flutterfire/commit/1abe05614d03f22782f597f847c1fc9c8c57f016))

@@ -7,7 +7,7 @@ concurrency:
 on:
   pull_request:
     # Pipeline e2e only exercises cloud_firestore; running it on every PR
-    # costs 3 jobs (2 macOS) for changes that cannot affect it. The nightly
+    # costs 3 jobs (1 macOS) for changes that cannot affect it. The nightly
     # workflow_call still runs it unconditionally.
     paths:
       - 'packages/cloud_firestore/**'
@@ -72,7 +72,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Gradle cache
-        uses: gradle/actions/setup-gradle@90ddb51e90a5fd9ba75f40cf85156b7b41bf76a3
+        uses: gradle/actions/setup-gradle@c0152e9a6b68fc2b5c1f256331f2e8f82b68ad62
       - name: Prepare AVD home on /mnt
         run: |
           sudo mkdir -p /mnt/avd
@@ -123,7 +123,7 @@ jobs:
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        github.actor != 'dependabot[bot]')
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -132,6 +132,14 @@ jobs:
           npm-cache: 'false'
           java: 'false'
           bootstrap-scope: 'cloud_firestore*'
+      # The ubuntu runner image ships Google Chrome and a chromedriver build
+      # that is matched to it — that pairing IS our pinning strategy, so we use
+      # the image binaries rather than downloading our own.
+      - name: 'Set up Chrome and chromedriver'
+        run: |
+          echo "$CHROMEWEBDRIVER" >> "$GITHUB_PATH"
+          google-chrome --version
+          "$CHROMEWEBDRIVER/chromedriver" --version
       - name: Inject Firebase config for pipeline E2E
         env:
           FIREBASE_OPTIONS_DART: ${{ secrets.PIPELINE_E2E_FIREBASE_OPTIONS_DART }}

@@ -170,7 +170,7 @@ SMS quota exceeded | `too-many-requests` | `quota-exceeded` | `quota-exceeded` |
 No user signed in | `no-current-user` | `no-current-user` | `no-current-user` | `no-signed-in-user`
 Account exists with a different credential | `account-exists-with-different-credential` | `account-exists-with-different-credential` | `account-exists-with-different-credential` | `account-exists-with-different-credentials`
 Second factor already enrolled | `second-factor-already-enrolled` | `enroll-failed` | `second-factor-already-in-use` | Not supported
-Multi-factor enrollment or sign-in resolution failed | The SDK code, such as `invalid-verification-code` | `enroll-failed`, `unenroll-failed`, `resolve-signin-failed` or `generate-secret-failed` | The SDK code, such as `invalid-verification-code` | Not supported
+Multi-factor enrollment or sign-in resolution failed | The SDK code, such as `invalid-verification-code` | `enroll-failed`, `unenroll-failed` or `resolve-signin-failed` | The SDK code, such as `invalid-verification-code` | Not supported
 `signInWithProvider`, `linkWithProvider` or `reauthenticateWithProvider` failed | The SDK code | `sign-in-failed` on iOS, except `account-exists-with-different-credential` | The SDK code | Not supported
 Continue URL domain not authorized | `unauthorized-domain` | `unauthorized-domain` | `unauthorized-continue-uri` | Not supported
 Invalid app verifier in a phone verification request | `app-not-authorized` | `invalid-app-credential` | `invalid-app-credential` | Not supported
@@ -178,10 +178,11 @@ Empty SMS code | `missing-verification-code` | `missing-verification-code` | `mi
 User cancelled a sign-in web view | `web-context-canceled` | `web-context-cancelled` | `popup-closed-by-user` or `redirect-cancelled-by-user` | Not supported
 
 On Apple platforms, the multi-factor methods replace the SDK code with
-`enroll-failed`, `unenroll-failed`, `resolve-signin-failed` or
-`generate-secret-failed`. The underlying error is in `message`. Errors from
-the phone verification step of multi-factor enrollment or sign-in are passed to
-`verificationFailed` with the SDK code.
+`enroll-failed`, `unenroll-failed` or `resolve-signin-failed`. The underlying
+error is in `message`. `TotpMultiFactorGenerator.generateSecret` throws with the
+SDK code, except `generate-secret-failed` when the session is not found. Errors
+from the phone verification step of multi-factor enrollment or sign-in are
+passed to `verificationFailed` with the SDK code.
 
 ## Error code reference {:#error-code-reference}
 
@@ -377,7 +378,7 @@ Code | Description | Platforms
 `enroll-failed` | Enrolling the second factor failed. Check `message` for the underlying error. | Apple
 `unenroll-failed` | Unenrolling the second factor failed. Check `message` for the underlying error. | Apple
 `resolve-signin-failed` | Resolving the multi-factor sign-in failed. Check `message` for the underlying error. | Apple
-`generate-secret-failed` | Generating the TOTP secret failed. Check `message` for the underlying error. | Apple
+`generate-secret-failed` | The multi-factor session passed to `TotpMultiFactorGenerator.generateSecret` was not found. | Apple
 
 ### Web sign-in flows (popup, redirect, in-app browser)
 

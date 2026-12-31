@@ -1,3 +1,10 @@
+## 17.2.0
+
+ - **REFACTOR**(messaging,android): use typed Bundle access for background metadata ([#19011](https://github.com/firebase/flutterfire/issues/19011)). ([d76c354b](https://github.com/firebase/flutterfire/commit/d76c354b1de5657c3cd5955c69b06caab31ad2c5))
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+ - **DOCS**(messaging): document the opt-in that register() needs ([#18970](https://github.com/firebase/flutterfire/issues/18970)). ([79660388](https://github.com/firebase/flutterfire/commit/7966038831a6daa61e08b92b2e5ac268d134ad63))
+
 ## 17.1.0
 
  - **FIX**(messaging,android): skip the background service when no handler is registered ([#18942](https://github.com/firebase/flutterfire/issues/18942)). ([e519caa7](https://github.com/firebase/flutterfire/commit/e519caa7710ba26b33a6cc71485bb198e31d2d84))

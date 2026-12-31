@@ -1,3 +1,8 @@
+## 0.5.3+5
+
+ - **FEAT**(app_check): allow Swift Package Manager builds without the reCAPTCHA Enterprise SDK ([#18981](https://github.com/firebase/flutterfire/issues/18981)). ([479a27bb](https://github.com/firebase/flutterfire/commit/479a27bb36a6b0a54b3704c4f6b9eeade4aea7ed))
+ - **FEAT**(firebase_app_check,windows): add custom App Check provider support ([#18576](https://github.com/firebase/flutterfire/issues/18576)). ([4b71d1d8](https://github.com/firebase/flutterfire/commit/4b71d1d8377b116de1987780ff8f616e803d91f1))
+
 ## 0.5.2+4
 
  - **FEAT**(android): migrate plugins to built-in Kotlin on Flutter 3.44 ([#18922](https://github.com/firebase/flutterfire/issues/18922)). ([1abe0561](https://github.com/firebase/flutterfire/commit/1abe05614d03f22782f597f847c1fc9c8c57f016))

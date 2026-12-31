@@ -1,3 +1,9 @@
+## 5.3.0
+
+ - **FIX**(firebase_ai): export LiveServerSetupComplete ([#18963](https://github.com/firebase/flutterfire/issues/18963)). ([4d87bf08](https://github.com/firebase/flutterfire/commit/4d87bf088dbac60feab9c84b1394eab9fce20438))
+ - **FEAT**(firebase_ai): expose Live API usage metadata ([#18962](https://github.com/firebase/flutterfire/issues/18962)). ([04e10fbe](https://github.com/firebase/flutterfire/commit/04e10fbe97c3cb695bb8833c46abab91a14a6102))
+ - **DOCS**(firebaseai): document tool combinations in Tool.functionDeclarations ([#18750](https://github.com/firebase/flutterfire/issues/18750)). ([e19b0809](https://github.com/firebase/flutterfire/commit/e19b0809986f410e8425791b7bffc04c464482db))
+
 ## 5.2.0
 
  - **FIX**(firebase_ai): default an omitted Vertex countTokens total to zero ([#18952](https://github.com/firebase/flutterfire/issues/18952)). ([4ce01987](https://github.com/firebase/flutterfire/commit/4ce0198712f2dfad06817bf0575dc0dc0b13ee8f))

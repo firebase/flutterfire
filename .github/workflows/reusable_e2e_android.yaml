@@ -173,7 +173,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Gradle cache
-        uses: gradle/actions/setup-gradle@90ddb51e90a5fd9ba75f40cf85156b7b41bf76a3
+        uses: gradle/actions/setup-gradle@c0152e9a6b68fc2b5c1f256331f2e8f82b68ad62
       - name: Prepare AVD home on /mnt
         # GitHub-hosted runners mount a ~74GB volume at /mnt. Create it before AVD cache
         # restore and android-emulator-runner (avdmanager needs the space at create time).
