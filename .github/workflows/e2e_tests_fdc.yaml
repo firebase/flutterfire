@@ -14,6 +14,7 @@ on:
       - 'packages/firebase_core/**'
       - '.github/workflows/e2e_tests_fdc.yaml'
       - '.github/actions/setup-flutterfire/**'
+      - '.github/actions/setup-chrome/**'
   push:
     branches:
       - main
@@ -22,6 +23,7 @@ on:
       - 'packages/firebase_core/**'
       - '.github/workflows/e2e_tests_fdc.yaml'
       - '.github/actions/setup-flutterfire/**'
+      - '.github/actions/setup-chrome/**'
   workflow_call:
     inputs:
       nightly_test_mode:
@@ -33,6 +35,7 @@ permissions:
 
 jobs:
   android:
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 45 }}
     env:
@@ -46,8 +49,6 @@ jobs:
           npm-cache: 'false'
           firebase-tools-version: '15.25.1'
           bootstrap-scope: 'firebase_data_connect*'
-      - name: Setup PostgreSQL for Linux/macOS/Windows
-        uses: ikalnytskyi/action-setup-postgres@325155bfd7807b2a21ac9c2c7bb9b9a6eacc44df
       - name: Firebase Emulator Cache
         id: firebase-emulator-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -55,7 +56,7 @@ jobs:
         with:
           # Must match the save path exactly
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-v4-${{ runner.os }}-${{ env.FIREBASE_TOOLS_VERSION }}
+          key: firebase-emulators-v4-${{ runner.os }}-${{ runner.arch }}-${{ env.FIREBASE_TOOLS_VERSION }}
       - name: Generate dummy Firebase configs
         run: dart ./.github/workflows/scripts/generate-dummy-firebase-configs.dart
       - name: Start Firebase Emulator
@@ -126,6 +127,7 @@ jobs:
           path: ~/.cache/firebase/emulators
 
   ios:
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true'
     runs-on: xcode-27
     timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 45 }}
     steps:
@@ -138,8 +140,6 @@ jobs:
       - name: Enable Swift Package Manager
         # The example's pubspec also pins this; there is no Podfile.
         run: flutter config --enable-swift-package-manager
-      - name: Setup PostgreSQL for Linux/macOS/Windows
-        uses: ikalnytskyi/action-setup-postgres@325155bfd7807b2a21ac9c2c7bb9b9a6eacc44df
       - uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168
         name: Xcode Compile Cache
         with:
@@ -153,7 +153,7 @@ jobs:
         with:
           # Must match the save path exactly
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-v4-${{ runner.os }}-${{ env.FIREBASE_TOOLS_VERSION }}
+          key: firebase-emulators-v4-${{ runner.os }}-${{ runner.arch }}-${{ env.FIREBASE_TOOLS_VERSION }}
       - name: Generate dummy Firebase configs
         run: dart ./.github/workflows/scripts/generate-dummy-firebase-configs.dart
       - name: 'Build Application'
@@ -228,12 +228,16 @@ jobs:
           path: ~/.cache/firebase/emulators
 
   web:
-    runs-on: ubuntu-latest
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 25 }}
+    env:
+      USE_SELF_HOSTED: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup-flutterfire
         with:
+          self-hosted: ${{ env.USE_SELF_HOSTED }}
           npm-cache: 'false'
           firebase-tools-version: '15.25.1'
           bootstrap-scope: 'firebase_data_connect*'
@@ -241,12 +245,14 @@ jobs:
       # that is matched to it — that pairing IS our pinning strategy, so we use
       # the image binaries rather than downloading our own.
       - name: 'Set up Chrome and chromedriver'
+        if: env.USE_SELF_HOSTED != 'true'
         run: |
           echo "$CHROMEWEBDRIVER" >> "$GITHUB_PATH"
           google-chrome --version
           "$CHROMEWEBDRIVER/chromedriver" --version
-      - name: Setup PostgreSQL for Linux/macOS/Windows
-        uses: ikalnytskyi/action-setup-postgres@325155bfd7807b2a21ac9c2c7bb9b9a6eacc44df
+      - name: 'Set up Chrome and chromedriver (self-hosted)'
+        if: env.USE_SELF_HOSTED == 'true'
+        uses: ./.github/actions/setup-chrome
       - name: Generate dummy Firebase configs
         run: dart ./.github/workflows/scripts/generate-dummy-firebase-configs.dart
       - name: Firebase Emulator Cache
@@ -256,7 +262,7 @@ jobs:
         with:
           # Must match the save path exactly
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-v4-${{ runner.os }}-${{ env.FIREBASE_TOOLS_VERSION }}
+          key: firebase-emulators-v4-${{ runner.os }}-${{ runner.arch }}-${{ env.FIREBASE_TOOLS_VERSION }}
       - name: Start Firebase Emulator
         run: |
           cd ./packages/firebase_data_connect/firebase_data_connect/example
@@ -288,12 +294,16 @@ jobs:
           path: ~/.cache/firebase/emulators
 
   web-wasm:
-    runs-on: ubuntu-latest
+    if: vars.DISABLE_HOSTED_RUNNERS != 'true' || (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.nightly_test_mode && 5 || 25 }}
+    env:
+      USE_SELF_HOSTED: ${{ (vars.LINUX_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: ./.github/actions/setup-flutterfire
         with:
+          self-hosted: ${{ env.USE_SELF_HOSTED }}
           npm-cache: 'false'
           firebase-tools-version: '15.25.1'
           bootstrap-scope: 'firebase_data_connect*'
@@ -301,12 +311,14 @@ jobs:
       # that is matched to it — that pairing IS our pinning strategy, so we use
       # the image binaries rather than downloading our own.
       - name: 'Set up Chrome and chromedriver'
+        if: env.USE_SELF_HOSTED != 'true'
         run: |
           echo "$CHROMEWEBDRIVER" >> "$GITHUB_PATH"
           google-chrome --version
           "$CHROMEWEBDRIVER/chromedriver" --version
-      - name: Setup PostgreSQL for Linux/macOS/Windows
-        uses: ikalnytskyi/action-setup-postgres@325155bfd7807b2a21ac9c2c7bb9b9a6eacc44df
+      - name: 'Set up Chrome and chromedriver (self-hosted)'
+        if: env.USE_SELF_HOSTED == 'true'
+        uses: ./.github/actions/setup-chrome
       - name: Generate dummy Firebase configs
         run: dart ./.github/workflows/scripts/generate-dummy-firebase-configs.dart
       - name: Firebase Emulator Cache
@@ -316,7 +328,7 @@ jobs:
         with:
           # Must match the save path exactly
           path: ~/.cache/firebase/emulators
-          key: firebase-emulators-v4-${{ runner.os }}-${{ env.FIREBASE_TOOLS_VERSION }}
+          key: firebase-emulators-v4-${{ runner.os }}-${{ runner.arch }}-${{ env.FIREBASE_TOOLS_VERSION }}
       - name: Start Firebase Emulator
         run: |
           cd ./packages/firebase_data_connect/firebase_data_connect/example
