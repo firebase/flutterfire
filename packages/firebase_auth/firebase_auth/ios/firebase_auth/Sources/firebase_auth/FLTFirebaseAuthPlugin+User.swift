@@ -106,9 +106,8 @@ extension FLTFirebaseAuthPlugin: FirebaseAuthUserHostApi {
         authProvider?.customParameters = converted
       }
       currentUser.link(with: authProvider!, uiDelegate: nil) { authResult, error in
-        self.handleAppleAuthResult(
-          app: app, auth: auth, credentials: authResult?.credential, error: error,
-          completion: completion)
+        self.completeUserCredential(
+          app: app, authResult: authResult, error: error, completion: completion)
       }
     #endif
   }
@@ -172,9 +171,8 @@ extension FLTFirebaseAuthPlugin: FirebaseAuthUserHostApi {
         authProvider?.customParameters = converted
       }
       currentUser.reauthenticate(with: authProvider!, uiDelegate: nil) { authResult, error in
-        self.handleAppleAuthResult(
-          app: app, auth: auth, credentials: authResult?.credential, error: error,
-          completion: completion)
+        self.completeUserCredential(
+          app: app, authResult: authResult, error: error, completion: completion)
       }
     #endif
   }

@@ -14,6 +14,7 @@
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		978B8F6F1D3862AE00F588F7 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 7AFFD8EE1D35381100E5BB4D /* AppDelegate.m */; };
 		A1C0FFEE2E7A11D000C0FFEE /* AuthCallbackURLTestChannel.m in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE2E7A11D200C0FFEE /* AuthCallbackURLTestChannel.m */; };
+		A1C0FFEE2E7A11D300C0FFEE /* ProviderSignInTestChannel.m in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE2E7A11D500C0FFEE /* ProviderSignInTestChannel.m */; };
 		97C146F31CF9000F007C117D /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 97C146F21CF9000F007C117D /* main.m */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
@@ -44,6 +45,8 @@
 		7AFFD8EE1D35381100E5BB4D /* AppDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
 		A1C0FFEE2E7A11D100C0FFEE /* AuthCallbackURLTestChannel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AuthCallbackURLTestChannel.h; sourceTree = "<group>"; };
 		A1C0FFEE2E7A11D200C0FFEE /* AuthCallbackURLTestChannel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = AuthCallbackURLTestChannel.m; sourceTree = "<group>"; };
+		A1C0FFEE2E7A11D400C0FFEE /* ProviderSignInTestChannel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ProviderSignInTestChannel.h; sourceTree = "<group>"; };
+		A1C0FFEE2E7A11D500C0FFEE /* ProviderSignInTestChannel.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ProviderSignInTestChannel.m; sourceTree = "<group>"; };
 		7B49E087B951778510D20936 /* GoogleService-Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; name = "GoogleService-Info.plist"; path = "Runner/GoogleService-Info.plist"; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
@@ -110,6 +113,8 @@
 				7AFFD8EE1D35381100E5BB4D /* AppDelegate.m */,
 				A1C0FFEE2E7A11D100C0FFEE /* AuthCallbackURLTestChannel.h */,
 				A1C0FFEE2E7A11D200C0FFEE /* AuthCallbackURLTestChannel.m */,
+				A1C0FFEE2E7A11D400C0FFEE /* ProviderSignInTestChannel.h */,
+				A1C0FFEE2E7A11D500C0FFEE /* ProviderSignInTestChannel.m */,
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
@@ -249,6 +254,7 @@
 			files = (
 				978B8F6F1D3862AE00F588F7 /* AppDelegate.m in Sources */,
 				A1C0FFEE2E7A11D000C0FFEE /* AuthCallbackURLTestChannel.m in Sources */,
+				A1C0FFEE2E7A11D300C0FFEE /* ProviderSignInTestChannel.m in Sources */,
 				97C146F31CF9000F007C117D /* main.m in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);

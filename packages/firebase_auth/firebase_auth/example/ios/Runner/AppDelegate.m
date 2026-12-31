@@ -1,6 +1,7 @@
 #import "AppDelegate.h"
 #import "AuthCallbackURLTestChannel.h"
 #import "GeneratedPluginRegistrant.h"
+#import "ProviderSignInTestChannel.h"
 
 @implementation AppDelegate
 
@@ -10,6 +11,8 @@
   // Only used by integration_test/e2e_test.dart.
   [AuthCallbackURLTestChannel
       registerWithRegistrar:[self registrarForPlugin:@"AuthCallbackURLTestChannel"]];
+  [ProviderSignInTestChannel
+      registerWithRegistrar:[self registrarForPlugin:@"ProviderSignInTestChannel"]];
   // Override point for customization after application launch.
   return [super application:application didFinishLaunchingWithOptions:launchOptions];
 }

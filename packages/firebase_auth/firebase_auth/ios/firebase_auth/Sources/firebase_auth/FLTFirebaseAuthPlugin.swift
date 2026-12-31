@@ -327,51 +327,8 @@ public class FLTFirebaseAuthPlugin: NSObject, FlutterPlugin, FLTFirebasePluginPr
     }
     guard let credentials else { return }
     auth.signIn(with: credentials) { authResult, error in
-      if let error {
-        let nsError = error as NSError
-        let userInfo = nsError.userInfo
-        let underlyingError = userInfo[NSUnderlyingErrorKey] as? NSError
-        let firebaseDictionary =
-          underlyingError?.userInfo["FIRAuthErrorUserInfoDeserializedResponseKey"] as? [String: Any]
-        let errorCode = userInfo[AuthErrorUserInfoNameKey] as? String
-
-        if firebaseDictionary == nil, let errorCode {
-          if errorCode == "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" {
-            completion(.failure(AuthErrors.convertToFlutterError(error)))
-            return
-          }
-          var mutableUserInfo = userInfo
-          mutableUserInfo.removeValue(forKey: AuthErrorUserInfoUpdatedCredentialKey)
-          completion(
-            .failure(
-              FlutterError(
-                code: "sign-in-failed",
-                message: userInfo[NSLocalizedDescriptionKey] as? String,
-                details: mutableUserInfo
-              )))
-        } else if let message = firebaseDictionary?["message"] {
-          completion(
-            .failure(
-              FlutterError(
-                code: "sign-in-failed",
-                message: nsError.localizedDescription,
-                details: message
-              )))
-        } else {
-          completion(
-            .failure(
-              FlutterError(
-                code: "sign-in-failed",
-                message: nsError.localizedDescription,
-                details: userInfo
-              )))
-        }
-      } else if let authResult {
-        completion(
-          .success(
-            PigeonParser.getPigeonUserCredentialFromAuthResult(
-              authResult, authorizationCode: nil)))
-      }
+      self.completeUserCredential(
+        app: app, authResult: authResult, error: error, completion: completion)
     }
   }
 
