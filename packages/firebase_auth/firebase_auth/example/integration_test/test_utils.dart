@@ -59,6 +59,38 @@ Future<void> emulatorClearAllUsers() async {
   );
 }
 
+/// Enroll a phone second factor on an emulator user.
+Future<void> emulatorEnrollPhoneFactor(String uid, String phoneNumber) async {
+  final body = jsonEncode({
+    'localId': uid,
+    'emailVerified': true,
+    'mfa': {
+      'enrollments': [
+        {
+          'mfaEnrollmentId': 'provider-mfa-$uid',
+          'phoneInfo': phoneNumber,
+          'displayName': 'phone',
+        },
+      ],
+    },
+  });
+  final response = await http.post(
+    Uri.parse(
+      'http://$testEmulatorHost:$testEmulatorPort/identitytoolkit.googleapis.com/v1/accounts:update',
+    ),
+    headers: {
+      'Authorization': 'Bearer owner',
+      'Content-Type': 'application/json',
+    },
+    body: body,
+  );
+  if (response.statusCode != 200) {
+    throw StateError(
+      'Failed to enroll an emulator MFA factor: ${response.statusCode} ${response.body}',
+    );
+  }
+}
+
 /// Disable a specific user by uid.
 Future<void> emulatorDisableUser(String uid) async {
   String body = jsonEncode({'disableUser': true, 'localId': uid});
