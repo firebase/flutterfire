@@ -301,7 +301,69 @@ void main() {
       expect(inlineData['mimeType'], 'application/octet-stream');
       expect(inlineData['data'], Uint8List(0));
       expect(functionResponse['id'], 'myFunctionId');
+      expect(functionResponse.containsKey('scheduling'), isFalse);
       expect(json['thought'], true);
+    });
+
+    test(
+      'FunctionResponseScheduling.toJson() returns expected wire strings',
+      () {
+        expect(FunctionResponseScheduling.silent.toJson(), 'SILENT');
+        expect(FunctionResponseScheduling.whenIdle.toJson(), 'WHEN_IDLE');
+        expect(FunctionResponseScheduling.interrupt.toJson(), 'INTERRUPT');
+      },
+    );
+
+    test('FunctionResponse omits scheduling when null', () {
+      const part = FunctionResponse('get_weather', {
+        'forecast': 'Sunny',
+      }, id: 'call_1');
+      expect(part.scheduling, isNull);
+      final json = part.toJson() as Map<String, Object?>;
+      final functionResponse =
+          json['functionResponse']! as Map<String, Object?>;
+      expect(functionResponse, {
+        'name': 'get_weather',
+        'response': {'forecast': 'Sunny'},
+        'id': 'call_1',
+      });
+      expect(functionResponse.containsKey('scheduling'), isFalse);
+    });
+
+    test('FunctionResponse serializes scheduling when set', () {
+      for (final entry in {
+        FunctionResponseScheduling.silent: 'SILENT',
+        FunctionResponseScheduling.whenIdle: 'WHEN_IDLE',
+        FunctionResponseScheduling.interrupt: 'INTERRUPT',
+      }.entries) {
+        final part = FunctionResponse(
+          'get_weather',
+          {'forecast': 'Sunny'},
+          id: 'call_1',
+          scheduling: entry.key,
+        );
+        expect(part.scheduling, entry.key);
+        final json = part.toJson() as Map<String, Object?>;
+        expect(json, {
+          'functionResponse': {
+            'name': 'get_weather',
+            'response': {'forecast': 'Sunny'},
+            'id': 'call_1',
+            'scheduling': entry.value,
+          },
+        });
+      }
+
+      const withoutId = FunctionResponse('get_weather', {
+        'forecast': 'Cloudy',
+      }, scheduling: FunctionResponseScheduling.silent);
+      expect(withoutId.toJson(), {
+        'functionResponse': {
+          'name': 'get_weather',
+          'response': {'forecast': 'Cloudy'},
+          'scheduling': 'SILENT',
+        },
+      });
     });
 
     test('FileData with isThought and thoughtSignature toJson', () {

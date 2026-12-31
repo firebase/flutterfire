@@ -362,8 +362,16 @@ class LiveSession {
   /// Receives messages from the server.
   ///
   /// Returns a [Stream] of [LiveServerResponse] objects representing the
-  /// messages received from the server. The stream will stops once the server
-  /// sends turn complete message.
+  /// messages received from the server until the session or WebSocket
+  /// connection is closed.
+  ///
+  /// Note: A [LiveServerContent] message with [LiveServerContent.turnComplete]
+  /// set to `true` ends only that spoken model turn, not the stream. With
+  /// extended thinking or non-blocking function calling, the server may emit an
+  /// intermediate `turnComplete` with [InteractionStatus.inProgress] while
+  /// background reasoning or tool execution continues, followed by a final
+  /// `turnComplete` with [InteractionStatus.idle] once the entire interaction
+  /// completes.
   Stream<LiveServerResponse> receive() async* {
     _checkWsStatus();
 

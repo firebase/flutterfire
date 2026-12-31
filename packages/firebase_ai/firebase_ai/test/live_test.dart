@@ -695,5 +695,229 @@ void main() {
       expect(tokenCount.modality, public_api.ContentModality.text);
       expect(tokenCount.tokenCount, 1);
     });
+
+    test(
+      'Live 3.8 types are exported from package:firebase_ai/firebase_ai.dart',
+      () {
+        final declaration = public_api.FunctionDeclaration(
+          'get_weather',
+          'Gets weather.',
+          parameters: {'city': public_api.Schema.string()},
+          behavior: public_api.LiveFunctionBehavior.nonBlocking,
+        );
+        final autoDeclaration = public_api.AutoFunctionDeclaration(
+          name: 'auto_weather',
+          description: 'Gets weather.',
+          parameters: {'city': public_api.Schema.string()},
+          callable: (args) async => {'ok': true},
+          behavior: public_api.LiveFunctionBehavior.blocking,
+        );
+        const functionResponse = public_api.FunctionResponse(
+          'get_weather',
+          {'forecast': 'Sunny'},
+          id: 'call_1',
+          scheduling: public_api.FunctionResponseScheduling.whenIdle,
+        );
+        final liveConfig = public_api.LiveGenerationConfig(
+          responseModalities: [public_api.ResponseModalities.audio],
+          thinkingConfig: public_api.ThinkingConfig.withThinkingLevel(
+            public_api.ThinkingLevel.medium,
+            includeThoughts: true,
+          ),
+        );
+        final serverContent = public_api.LiveServerContent(
+          turnComplete: true,
+          interactionStatus: public_api.InteractionStatus.idle,
+        );
+
+        expect(
+          declaration.behavior,
+          public_api.LiveFunctionBehavior.nonBlocking,
+        );
+        expect(
+          autoDeclaration.behavior,
+          public_api.LiveFunctionBehavior.blocking,
+        );
+        expect(
+          functionResponse.scheduling,
+          public_api.FunctionResponseScheduling.whenIdle,
+        );
+        expect(
+          liveConfig.thinkingConfig?.thinkingLevel,
+          public_api.ThinkingLevel.medium,
+        );
+        expect(
+          serverContent.interactionStatus,
+          public_api.InteractionStatus.idle,
+        );
+        expect(
+          public_api.InteractionStatus.fromJson('IN_PROGRESS'),
+          public_api.InteractionStatus.inProgress,
+        );
+      },
+    );
+
+    test(
+      'LiveGenerationConfig serializes thinkingConfig only when non-null',
+      () {
+        final withThinking = LiveGenerationConfig(
+          responseModalities: [ResponseModalities.audio],
+          thinkingConfig: ThinkingConfig.withThinkingLevel(
+            ThinkingLevel.medium,
+            includeThoughts: true,
+          ),
+        );
+        expect(withThinking.toJson(), {
+          'responseModalities': ['AUDIO'],
+          'thinkingConfig': {
+            'thinkingLevel': 'MEDIUM',
+            'includeThoughts': true,
+          },
+        });
+
+        final withoutThinking = LiveGenerationConfig(
+          responseModalities: [ResponseModalities.audio],
+        );
+        final withoutJson = withoutThinking.toJson();
+        expect(withoutJson, {
+          'responseModalities': ['AUDIO'],
+        });
+        expect(withoutJson.containsKey('thinkingConfig'), isFalse);
+      },
+    );
+
+    test('LiveClientToolResponse serializes scheduling only when non-null', () {
+      for (final entry in {
+        FunctionResponseScheduling.silent: 'SILENT',
+        FunctionResponseScheduling.whenIdle: 'WHEN_IDLE',
+        FunctionResponseScheduling.interrupt: 'INTERRUPT',
+      }.entries) {
+        final response = FunctionResponse(
+          'get_weather',
+          {'forecast': 'Sunny, 68F'},
+          id: 'call_42',
+          scheduling: entry.key,
+        );
+        final message = LiveClientToolResponse(functionResponses: [response]);
+        final encoded = jsonDecode(jsonEncode(message.toJson())) as Map;
+        final toolResponse = encoded['toolResponse'] as Map;
+        final responses = toolResponse['functionResponses'] as List;
+        final serialized = responses.single as Map;
+        expect(serialized, {
+          'name': 'get_weather',
+          'response': {'forecast': 'Sunny, 68F'},
+          'id': 'call_42',
+          'scheduling': entry.value,
+        });
+        expect(
+          serialized,
+          (response.toJson() as Map<String, Object?>)['functionResponse'],
+        );
+      }
+
+      const unscheduled = FunctionResponse('get_weather', {
+        'forecast': 'Rain',
+      }, id: 'call_99');
+      final unscheduledJson = LiveClientToolResponse(
+        functionResponses: [unscheduled],
+      ).toJson();
+      final unscheduledList =
+          (unscheduledJson['toolResponse'] as Map)['functionResponses'] as List;
+      final unscheduledItem = unscheduledList.single as Map;
+      expect(unscheduledItem, {
+        'name': 'get_weather',
+        'response': {'forecast': 'Rain'},
+        'id': 'call_99',
+      });
+      expect(unscheduledItem.containsKey('scheduling'), isFalse);
+    });
+
+    group('InteractionStatus and LiveServerContent.interactionStatus', () {
+      test(
+        'InteractionStatus excludes deprecated REQUIRES_ACTION and converts to/from JSON',
+        () {
+          expect(InteractionStatus.values, [
+            InteractionStatus.unspecified,
+            InteractionStatus.inProgress,
+            InteractionStatus.idle,
+          ]);
+          expect(
+            InteractionStatus.unspecified.toJson(),
+            'INTERACTION_STATUS_UNSPECIFIED',
+          );
+          expect(InteractionStatus.inProgress.toJson(), 'IN_PROGRESS');
+          expect(InteractionStatus.idle.toJson(), 'IDLE');
+
+          expect(
+            InteractionStatus.fromJson('INTERACTION_STATUS_UNSPECIFIED'),
+            InteractionStatus.unspecified,
+          );
+          expect(
+            InteractionStatus.fromJson('IN_PROGRESS'),
+            InteractionStatus.inProgress,
+          );
+          expect(InteractionStatus.fromJson('IDLE'), InteractionStatus.idle);
+          expect(
+            InteractionStatus.fromJson('REQUIRES_ACTION'),
+            InteractionStatus.unspecified,
+          );
+          expect(
+            InteractionStatus.fromJson('UNKNOWN_STATUS'),
+            InteractionStatus.unspecified,
+          );
+          expect(
+            InteractionStatus.fromJson(null),
+            InteractionStatus.unspecified,
+          );
+        },
+      );
+
+      test('parses absent and null interactionStatus as null', () {
+        final absent =
+            parseServerResponse({
+                  'serverContent': {'turnComplete': true},
+                }).message
+                as LiveServerContent;
+        expect(absent.interactionStatus, isNull);
+
+        final explicitNull =
+            parseServerResponse({
+                  'serverContent': {
+                    'turnComplete': true,
+                    'interactionStatus': null,
+                  },
+                }).message
+                as LiveServerContent;
+        expect(explicitNull.interactionStatus, isNull);
+      });
+
+      test(
+        'parses known, deprecated, unknown, and non-string interactionStatus',
+        () {
+          const cases = <Object?, InteractionStatus>{
+            'INTERACTION_STATUS_UNSPECIFIED': InteractionStatus.unspecified,
+            'IN_PROGRESS': InteractionStatus.inProgress,
+            'IDLE': InteractionStatus.idle,
+            'REQUIRES_ACTION': InteractionStatus.unspecified,
+            'FUTURE_INTERACTION_STATUS': InteractionStatus.unspecified,
+            123: InteractionStatus.unspecified,
+            true: InteractionStatus.unspecified,
+          };
+
+          for (final entry in cases.entries) {
+            final content =
+                parseServerResponse({
+                      'serverContent': {
+                        'turnComplete': true,
+                        'interactionStatus': entry.key,
+                      },
+                    }).message
+                    as LiveServerContent;
+            expect(content.turnComplete, isTrue);
+            expect(content.interactionStatus, entry.value);
+          }
+        },
+      );
+    });
   });
 }

@@ -394,5 +394,91 @@ void main() {
       const maps = GoogleMaps();
       expect(maps.toJson(), {});
     });
+
+    test('LiveFunctionBehavior.toJson() returns expected wire strings', () {
+      expect(LiveFunctionBehavior.blocking.toJson(), 'BLOCKING');
+      expect(LiveFunctionBehavior.nonBlocking.toJson(), 'NON_BLOCKING');
+    });
+
+    test('FunctionDeclaration omits behavior when null', () {
+      final declaration = FunctionDeclaration(
+        'get_weather',
+        'Gets the weather.',
+        parameters: {'city': Schema.string()},
+      );
+
+      expect(declaration.behavior, isNull);
+      final json = declaration.toJson();
+      expect(json.containsKey('behavior'), isFalse);
+    });
+
+    test('FunctionDeclaration serializes behavior when set', () {
+      for (final entry in {
+        LiveFunctionBehavior.blocking: 'BLOCKING',
+        LiveFunctionBehavior.nonBlocking: 'NON_BLOCKING',
+      }.entries) {
+        final declaration = FunctionDeclaration(
+          'get_weather',
+          'Gets the weather.',
+          parameters: {'city': Schema.string()},
+          behavior: entry.key,
+        );
+
+        expect(declaration.behavior, entry.key);
+        expect(declaration.toJson()['behavior'], entry.value);
+      }
+
+      final jsonSchemaDeclaration = FunctionDeclaration(
+        'get_weather_json',
+        'Gets the weather.',
+        parameters: {'city': JSONSchema.string()},
+        behavior: LiveFunctionBehavior.nonBlocking,
+      );
+      expect(jsonSchemaDeclaration.toJson()['behavior'], 'NON_BLOCKING');
+      expect(
+        jsonSchemaDeclaration.toJson().containsKey('parametersJsonSchema'),
+        isTrue,
+      );
+    });
+
+    test('AutoFunctionDeclaration handles behavior when null and when set', () {
+      final withoutBehavior = AutoFunctionDeclaration(
+        name: 'sync_fn',
+        description: 'Default behavior.',
+        parameters: {'arg': Schema.string()},
+        callable: (args) async => {'ok': true},
+      );
+      expect(withoutBehavior.behavior, isNull);
+      expect(withoutBehavior.toJson().containsKey('behavior'), isFalse);
+
+      final nonBlocking = AutoFunctionDeclaration(
+        name: 'async_fn',
+        description: 'Async behavior.',
+        parameters: {'arg': Schema.string()},
+        callable: (args) async => {'ok': true},
+        behavior: LiveFunctionBehavior.nonBlocking,
+      );
+      expect(nonBlocking.behavior, LiveFunctionBehavior.nonBlocking);
+      expect(nonBlocking.toJson()['behavior'], 'NON_BLOCKING');
+
+      final blocking = AutoFunctionDeclaration(
+        name: 'blocking_fn',
+        description: 'Blocking behavior.',
+        parameters: {'arg': Schema.string()},
+        callable: (args) async => {'ok': true},
+        behavior: LiveFunctionBehavior.blocking,
+      );
+      expect(blocking.behavior, LiveFunctionBehavior.blocking);
+
+      final toolJson = Tool.functionDeclarations([
+        nonBlocking,
+        blocking,
+        withoutBehavior,
+      ]).toJson();
+      final declarations = toolJson['functionDeclarations']! as List<Object?>;
+      expect((declarations[0]! as Map)['behavior'], 'NON_BLOCKING');
+      expect((declarations[1]! as Map)['behavior'], 'BLOCKING');
+      expect((declarations[2]! as Map).containsKey('behavior'), isFalse);
+    });
   });
 }
