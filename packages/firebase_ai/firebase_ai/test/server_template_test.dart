@@ -352,5 +352,70 @@ void main() {
         'Some response',
       );
     });
+
+    for (final stream in [false, true]) {
+      test('auto function responses keep the function call ids '
+          '(stream: $stream)', () async {
+        var requestCount = 0;
+        final mockHttp = MockClient((request) async {
+          requestCount++;
+          final body = jsonEncode(
+            requestCount == 1
+                ? {
+                    'candidates': [
+                      {
+                        'content': {
+                          'role': 'model',
+                          'parts': [
+                            for (final id in ['call-1', 'call-2'])
+                              {
+                                'functionCall': {
+                                  'id': id,
+                                  'name': 'getValue',
+                                  'args': <String, Object?>{},
+                                },
+                              },
+                          ],
+                        },
+                      },
+                    ],
+                  }
+                : _arbitraryGenerateContentResponse,
+          );
+          return http.Response(
+            stream ? 'data: $body' : body,
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        });
+        final chat = createModel(mockHttp).startChat(
+          templateId,
+          inputs: {'prompt': 'Some prompt'},
+          tools: [
+            TemplateTool.functionDeclarations([
+              TemplateAutoFunctionDeclaration(
+                name: 'getValue',
+                callable: (args) async => {'value': 42},
+              ),
+            ]),
+          ],
+        );
+        final message = Content.text('Call getValue twice.');
+
+        if (stream) {
+          await chat.sendMessageStream(message).drain<void>();
+        } else {
+          await chat.sendMessage(message);
+        }
+
+        expect(
+          chat.history
+              .expand((content) => content.parts)
+              .whereType<FunctionResponse>()
+              .map((response) => response.id),
+          ['call-1', 'call-2'],
+        );
+      });
+    }
   });
 }
