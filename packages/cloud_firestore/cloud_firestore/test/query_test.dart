@@ -5,6 +5,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_firestore_platform_interface/src/method_channel/utils/firestore_message_codec.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import './mock.dart';
@@ -437,6 +438,28 @@ void main() {
             throwsA(isA<AssertionError>()),
           );
           expect(() => configureCache(500000), throwsA(isA<AssertionError>()));
+        },
+      );
+    });
+
+    group('.snapshots()', () {
+      tearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      test(
+        'throws UnimplementedError for ListenSource.cache on non-web Windows',
+        () {
+          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+          expect(
+            () => query!.snapshots(source: ListenSource.cache),
+            throwsUnimplementedError,
+          );
+          expect(
+            () =>
+                firestore.doc('foo/bar').snapshots(source: ListenSource.cache),
+            throwsUnimplementedError,
+          );
         },
       );
     });
