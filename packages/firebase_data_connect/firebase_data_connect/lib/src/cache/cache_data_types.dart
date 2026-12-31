@@ -241,7 +241,8 @@ class EntityDataObject {
   }
 
   void setServerValues(Map<String, dynamic> values, String? requestor) {
-    _serverValues = values;
+    // Merge, so fields that this response did not select stay cached.
+    _serverValues = {..._serverValues, ...values};
 
     if (requestor != null) {
       referencedFrom.add(requestor);

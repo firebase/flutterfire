@@ -227,6 +227,45 @@ void main() {
       expect(price, 11);
     }); // test shared EDO
 
+    test('Shared EntityDataObject keeps fields not selected again', () async {
+      Cache cache = dataConnect.cacheManager!;
+      QueryRef<Map<String, dynamic>, void> ref = QueryRef(
+        dataConnect,
+        'itemSimple',
+        transport,
+        (data) => jsonDecode(data) as Map<String, dynamic>,
+        QueryManager(dataConnect),
+        emptySerializer,
+        null,
+      );
+
+      await cache.update(
+        ref.operationId,
+        ServerResponse(
+          jsonDecode(simpleQueryTwoResponse) as Map<String, dynamic>,
+          extensions: simpleQueryTwoExtensions,
+        ),
+      );
+      // same entity, without `name` and with a null `desc`
+      await cache.update(
+        'itemPrice',
+        ServerResponse({
+          'data': {
+            'item': {'desc': null, 'price': 11},
+          },
+        }, extensions: simpleQueryTwoExtensions),
+      );
+
+      final result = await ref.execute(fetchPolicy: QueryFetchPolicy.cacheOnly);
+
+      expect(result.source, DataSource.cache);
+      expect(result.data['item'], {
+        'name': 'itemOne',
+        'desc': null,
+        'price': 11,
+      });
+    });
+
     test('SQLiteProvider EntityDataObject persist', () async {
       CacheProvider cp = InMemoryCacheProvider('inmemprov');
       if (!kIsWeb) {
