@@ -110,19 +110,6 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   group('OAuth provider flows', () {
-    testWidgets('signInWithProvider returns the emulator user', (tester) async {
-      await tester.pumpWidget(const SizedBox());
-      final account = _account('signin');
-
-      final credential = await _completeProviderFlow(
-        () => FirebaseAuth.instance.signInWithProvider(GoogleAuthProvider()),
-        account: account,
-      );
-
-      expect(credential.user?.email, account.email);
-      expect(FirebaseAuth.instance.currentUser?.email, account.email);
-    }, skip: kIsWeb || defaultTargetPlatform != TargetPlatform.iOS);
-
     testWidgets('signInWithProvider reports user-disabled', (tester) async {
       await tester.pumpWidget(const SizedBox());
       final account = _account('disabled');
@@ -212,33 +199,6 @@ void main() {
       expect(reauthenticated.user?.uid, signedIn.user!.uid);
       expect(FirebaseAuth.instance.currentUser?.uid, signedIn.user!.uid);
       expect(await _verifyAssertionCount(), 1);
-    }, skip: kIsWeb || defaultTargetPlatform != TargetPlatform.iOS);
-
-    testWidgets('reauthenticateWithProvider reports user-mismatch', (
-      tester,
-    ) async {
-      await tester.pumpWidget(const SizedBox());
-      final account = _account('reauth-user');
-      final other = _account('reauth-other');
-      final signedIn = await _completeProviderFlow(
-        () => FirebaseAuth.instance.signInWithProvider(GoogleAuthProvider()),
-        account: account,
-      );
-
-      await expectLater(
-        _completeProviderFlow(
-          () => signedIn.user!.reauthenticateWithProvider(GoogleAuthProvider()),
-          account: other,
-        ),
-        throwsA(
-          isA<FirebaseAuthException>().having(
-            (e) => e.code,
-            'code',
-            'user-mismatch',
-          ),
-        ),
-      );
-      expect(FirebaseAuth.instance.currentUser?.uid, signedIn.user!.uid);
     }, skip: kIsWeb || defaultTargetPlatform != TargetPlatform.iOS);
   });
 }

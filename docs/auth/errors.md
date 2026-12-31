@@ -171,7 +171,7 @@ No user signed in | `no-current-user` | `no-current-user` | `no-current-user` | 
 Account exists with a different credential | `account-exists-with-different-credential` | `account-exists-with-different-credential` | `account-exists-with-different-credential` | `account-exists-with-different-credentials`
 Second factor already enrolled | `second-factor-already-enrolled` | `enroll-failed` | `second-factor-already-in-use` | Not supported
 Multi-factor enrollment or sign-in resolution failed | The SDK code, such as `invalid-verification-code` | `enroll-failed`, `unenroll-failed` or `resolve-signin-failed` | The SDK code, such as `invalid-verification-code` | Not supported
-`signInWithProvider`, `linkWithProvider` or `reauthenticateWithProvider` failed | The SDK code | `sign-in-failed` on iOS, except `account-exists-with-different-credential` | The SDK code | Not supported
+`signInWithProvider`, `linkWithProvider` or `reauthenticateWithProvider` failed | The SDK code | The SDK code | The SDK code | Not supported
 Continue URL domain not authorized | `unauthorized-domain` | `unauthorized-domain` | `unauthorized-continue-uri` | Not supported
 Invalid app verifier in a phone verification request | `app-not-authorized` | `invalid-app-credential` | `invalid-app-credential` | Not supported
 Empty SMS code | `missing-verification-code` | `missing-verification-code` | `missing-code` | Not supported
@@ -288,7 +288,7 @@ Code | Description | Platforms
 `invalid-oauth-client-id` | The OAuth client ID is invalid or does not match the API key. | Web
 `invalid-client-id` | The client ID used for the web sign-in flow is invalid. | Apple
 `user-cancelled` | The user did not grant the permissions your app requested. | Android, Web
-`sign-in-failed` | On iOS, `signInWithProvider`, `linkWithProvider` or `reauthenticateWithProvider` with an OAuth provider failed. The SDK code is replaced by this code; check `message` for the underlying error. | Apple
+`sign-in-failed` | On iOS, `signInWithCredential` failed and the server response had a message without a usable error code. | Apple
 `login-blocked` | Sign-in was blocked by a user-provided method. | Web
 
 ### Blocking functions
