@@ -531,6 +531,41 @@ void main() {
             fail(e.toString());
           }
         });
+
+        test(
+          'fails with a FirebaseAuthException if the email or password is empty',
+          () async {
+            await expectLater(
+              FirebaseAuth.instance.createUserWithEmailAndPassword(
+                email: '',
+                password: testPassword,
+              ),
+              throwsA(
+                isA<FirebaseAuthException>().having(
+                  (e) => e.code,
+                  'code',
+                  'unknown',
+                ),
+              ),
+            );
+            await expectLater(
+              FirebaseAuth.instance.createUserWithEmailAndPassword(
+                email: generateRandomEmail(),
+                password: '',
+              ),
+              throwsA(
+                isA<FirebaseAuthException>().having(
+                  (e) => e.code,
+                  'code',
+                  'unknown',
+                ),
+              ),
+            );
+          },
+          // Only the Android SDK rejects empty values itself; elsewhere the
+          // error comes from the backend and differs per method.
+          skip: kIsWeb || defaultTargetPlatform != TargetPlatform.android,
+        );
       });
 
       group('isSignInWithEmailLink()', () {
@@ -592,6 +627,23 @@ void main() {
             fail(e.toString());
           }
         });
+
+        test(
+          'fails with a FirebaseAuthException if the email is empty',
+          () async {
+            await expectLater(
+              FirebaseAuth.instance.sendPasswordResetEmail(email: ''),
+              throwsA(
+                isA<FirebaseAuthException>().having(
+                  (e) => e.code,
+                  'code',
+                  'unknown',
+                ),
+              ),
+            );
+          },
+          skip: kIsWeb || defaultTargetPlatform != TargetPlatform.android,
+        );
       }, skip: !kIsWeb && Platform.isWindows);
 
       group('sendSignInLinkToEmail()', () {
@@ -908,6 +960,40 @@ void main() {
             fail(e.toString());
           }
         });
+
+        test(
+          'throws a FirebaseAuthException if the email or password is empty',
+          () async {
+            await expectLater(
+              FirebaseAuth.instance.signInWithEmailAndPassword(
+                email: '',
+                password: testPassword,
+              ),
+              throwsA(
+                isA<FirebaseAuthException>().having(
+                  (e) => e.code,
+                  'code',
+                  'unknown',
+                ),
+              ),
+            );
+            await expectLater(
+              FirebaseAuth.instance.signInWithEmailAndPassword(
+                email: testEmail,
+                password: '',
+              ),
+              throwsA(
+                isA<FirebaseAuthException>().having(
+                  (e) => e.code,
+                  'code',
+                  'unknown',
+                ),
+              ),
+            );
+          },
+          skip: kIsWeb || defaultTargetPlatform != TargetPlatform.android,
+        );
+
         test(
           'should not throw error when app is deleted and reinit with same app name',
           () async {
