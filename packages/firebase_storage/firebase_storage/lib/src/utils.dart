@@ -37,11 +37,24 @@ const String _optionalPort = r'(?::\d+)?';
 /// If no path exists, the root path will be returned.
 Map<String, String?>? partsFromHttpUrl(String url) {
   assert(url.startsWith('http'));
-  String? decodedUrl = _decodeHttpUrl(url);
-  if (decodedUrl == null) {
-    return null;
+  // Match the URL as it was given, so that an encoded `#` or `?` in an object
+  // name is not mistaken for the end of the path.
+  final parts = _matchHttpUrl(url);
+  if (parts != null) {
+    final path = parts['path'];
+    if (path == null) {
+      return parts;
+    }
+    final decodedPath = _decode(path);
+    return decodedPath == null ? null : {...parts, 'path': decodedPath};
   }
 
+  // The whole URL may have been encoded, including its separators.
+  final decodedUrl = _decode(url);
+  return decodedUrl == null ? null : _matchHttpUrl(decodedUrl);
+}
+
+Map<String, String?>? _matchHttpUrl(String url) {
   // The Storage emulator advertises whatever host it was given, including
   // 127.0.0.1 and LAN addresses, so the download route is matched by path.
   RegExp firebaseStorageRegExp = RegExp(
@@ -49,7 +62,7 @@ Map<String, String?>? partsFromHttpUrl(String url) {
     caseSensitive: false,
   );
 
-  RegExpMatch? match = firebaseStorageRegExp.firstMatch(decodedUrl);
+  RegExpMatch? match = firebaseStorageRegExp.firstMatch(url);
   if (match != null) {
     return {'bucket': match.group(1), 'path': match.group(3)};
   }
@@ -59,7 +72,7 @@ Map<String, String?>? partsFromHttpUrl(String url) {
     caseSensitive: false,
   );
 
-  match = cloudStorageRegExp.firstMatch(decodedUrl);
+  match = cloudStorageRegExp.firstMatch(url);
   if (match == null) {
     return null;
   }
@@ -67,9 +80,9 @@ Map<String, String?>? partsFromHttpUrl(String url) {
   return {'bucket': match.group(1), 'path': match.group(2)};
 }
 
-String? _decodeHttpUrl(String url) {
+String? _decode(String value) {
   try {
-    return Uri.decodeFull(url);
+    return Uri.decodeFull(value);
   } catch (_) {
     return null;
   }
