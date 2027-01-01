@@ -84,6 +84,49 @@ void main() {
       expect(result?['path'], '1mbTestFile.gif');
     });
 
+    test('keeps reserved characters that are encoded in the object name', () {
+      for (final name in [
+        'report #1.pdf',
+        'what?.txt',
+        'docs/C# notes.md',
+        '100%.png',
+        'a%20b.txt',
+        'a%23b.txt',
+      ]) {
+        final encodedName = Uri.encodeComponent(name);
+
+        final firebaseUrl = partsFromHttpUrl(
+          'https://firebasestorage.googleapis.com/v0/b/valid-url.appspot.com/o/$encodedName?alt=media&token=abc',
+        );
+        expect(firebaseUrl?['bucket'], 'valid-url.appspot.com');
+        expect(firebaseUrl?['path'], name);
+
+        final cloudStorageUrl = partsFromHttpUrl(
+          'https://storage.googleapis.com/valid-url.appspot.com/$encodedName?foo=bar',
+        );
+        expect(cloudStorageUrl?['bucket'], 'valid-url.appspot.com');
+        expect(cloudStorageUrl?['path'], name);
+
+        // The same URL, encoded once more as a whole.
+        final encodedUrl = partsFromHttpUrl(
+          Uri.encodeComponent(
+            'https://firebasestorage.googleapis.com/v0/b/valid-url.appspot.com/o/$encodedName?alt=media&token=abc',
+          ),
+        );
+        expect(encodedUrl?['bucket'], 'valid-url.appspot.com');
+        expect(encodedUrl?['path'], name);
+      }
+    });
+
+    test('returns null if the path is not valid percent-encoding', () {
+      expect(
+        partsFromHttpUrl(
+          'https://firebasestorage.googleapis.com/v0/b/valid-url.appspot.com/o/100%.png',
+        ),
+        isNull,
+      );
+    });
+
     test('parses a un-encoded https url with special characters', () {
       String url =
           'https://firebasestorage.googleapis.com/v0/b/valid-url.appspot.com/o/foo+bar/file with  spaces .png?alt=media';
