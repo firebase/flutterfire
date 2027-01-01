@@ -22,46 +22,11 @@ private let kStandardFieldMap: UInt8 = 13
 
 class FirebaseFirestoreWriter: FlutterStandardWriter {
   override func writeValue(_ value: Any) {
-    if value is NSString || value is String {
-      super.writeValue(value)
-      return
-    }
-    if let number = value as? NSNumber {
-      let d = number.doubleValue
-      if d == .infinity {
-        writeByte(FirestoreDataType.infinity.rawValue)
-        return
-      }
-      if d == -.infinity {
-        writeByte(FirestoreDataType.negativeInfinity.rawValue)
-        return
-      }
-      if d.isNaN {
-        writeByte(FirestoreDataType.nan.rawValue)
-        return
-      }
-      super.writeValue(value)
-      return
-    }
-    if let map = value as? [String?: Any?] {
-      writeByte(kStandardFieldMap)
-      writeSize(UInt32(map.count))
-      for (key, item) in map {
-        writeValue(key as Any)
-        writeValue(item as Any)
-      }
-      return
-    }
+    if writeField(value) { return }
     if let date = value as? Date {
       writeByte(FirestoreDataType.dateTime.rawValue)
       var ms = Int64(date.timeIntervalSince1970 * 1000.0)
       writeBytes(&ms, length: 8)
-    } else if let timestamp = value as? Timestamp {
-      var seconds = timestamp.seconds
-      var nanoseconds = timestamp.nanoseconds
-      writeByte(FirestoreDataType.timestamp.rawValue)
-      writeBytes(&seconds, length: 8)
-      writeBytes(&nanoseconds, length: 4)
     } else if let geoPoint = value as? GeoPoint {
       var latitude = geoPoint.latitude
       var longitude = geoPoint.longitude
@@ -108,6 +73,67 @@ class FirebaseFirestoreWriter: FlutterStandardWriter {
     } else {
       super.writeValue(value)
     }
+  }
+
+  // Keep the generated snapshot list in Swift. Passing the entire graph to
+  // FlutterStandardWriter.writeValue would first bridge it to Foundation.
+  final func writeSnapshotList(_ items: [Any?]) {
+    writeByte(kStandardFieldList)
+    writeSize(UInt32(items.count))
+    for item in items {
+      writeItem(item)
+    }
+  }
+
+  // Pigeon records and uncommon Firestore types still use the full writer.
+  private func writeItem(_ item: Any?) {
+    guard let item else {
+      super.writeValue(NSNull())
+      return
+    }
+    if !writeField(item) { writeValue(item) }
+  }
+
+  private func writeField(_ value: Any) -> Bool {
+    if value is NSString || value is NSNull {
+      super.writeValue(value)
+      return true
+    }
+    if let number = value as? NSNumber {
+      let d = number.doubleValue
+      if d == .infinity {
+        writeByte(FirestoreDataType.infinity.rawValue)
+        return true
+      }
+      if d == -.infinity {
+        writeByte(FirestoreDataType.negativeInfinity.rawValue)
+        return true
+      }
+      if d.isNaN {
+        writeByte(FirestoreDataType.nan.rawValue)
+        return true
+      }
+      super.writeValue(value)
+      return true
+    }
+    if let timestamp = value as? Timestamp {
+      var seconds = timestamp.seconds
+      var nanoseconds = timestamp.nanoseconds
+      writeByte(FirestoreDataType.timestamp.rawValue)
+      writeBytes(&seconds, length: 8)
+      writeBytes(&nanoseconds, length: 4)
+      return true
+    }
+    if let map = value as? [String?: Any?] {
+      writeByte(kStandardFieldMap)
+      writeSize(UInt32(map.count))
+      for (key, item) in map {
+        super.writeValue(key as Any)
+        writeItem(item)
+      }
+      return true
+    }
+    return false
   }
 
   private func snapshotMetadataMap(_ snapshotMetadata: SnapshotMetadata) -> [String: Any] {

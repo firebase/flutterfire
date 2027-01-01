@@ -30,6 +30,12 @@ sed -i '' 's/private class FirestoreMessagesPigeonCodecWriter: FlutterStandardWr
 sed -i '' 's/private class FirestoreMessagesPigeonCodecReaderWriter/class FirestoreMessagesPigeonCodecReaderWriter/' "$FILE_NAME"
 perl -i -0pe 's/(class FirestoreMessagesPigeonCodecWriter: FirebaseFirestoreWriter \{\n  override func writeValue\(_ value: Any\) \{\n)/$1    if value is NSString || value is NSNumber || value is String {\n      super.writeValue(value)\n      return\n    }\n/s' "$FILE_NAME"
 grep -q 'value is NSString || value is NSNumber' "$FILE_NAME" || { echo 'writer early-exit patch did not apply'; exit 1; }
+# Keep snapshot lists in Swift while retaining Pigeon's generated tags and field order.
+perl -i -0pe 's/(as\? Internal(?:SnapshotMetadata|DocumentSnapshot|DocumentChange|QuerySnapshot) \{\s+super\.writeByte\(\d+\)\s+)super\.writeValue\(value\.toList\(\)\)/$1writeSnapshotList(value.toList())/g' "$FILE_NAME"
+if [ "$(grep -c 'writeSnapshotList(value.toList())' "$FILE_NAME")" -ne 4 ]; then
+  echo 'Expected four snapshot list writers in the generated Swift codec.'
+  exit 1
+fi
 # `where` is a Swift keyword; Pigeon emits it as a property name on InternalQueryParameters.
 perl -i -pe 's/\bvar where:/var `where`:/g; s/\blet where:/let `where`:/g; s/\bwhere: where,/`where`: `where`,/g; s/\blhs\.where\b/lhs.`where`/g; s/\brhs\.where\b/rhs.`where`/g; s/value: where,/value: `where`,/g; s/describing: where\)/describing: `where`)/g' "$FILE_NAME"
 # The toList() array entry is a bare `where,` on its own line.
