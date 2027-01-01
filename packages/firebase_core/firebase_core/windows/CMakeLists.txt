@@ -21,17 +21,53 @@ if (EXISTS $ENV{FIREBASE_CPP_SDK_DIR}/include/firebase/version.h)
     set(existing_version "${existing_version_major}.${existing_version_minor}.${existing_version_revision}")
 endif()
 
+# Each SDK archive is about 1 GB. Prune old downloads on every configure,
+# even when the requested SDK is already available.
+set(firebase_sdk_archive "firebase_cpp_sdk_windows_${FIREBASE_SDK_VERSION}.zip")
+file(GLOB sdk_downloads LIST_DIRECTORIES false RELATIVE "${CMAKE_BINARY_DIR}"
+     "${CMAKE_BINARY_DIR}/firebase_cpp_sdk_windows_*.zip"
+     "${CMAKE_BINARY_DIR}/firebase_cpp_sdk_windows_*.zip.part")
+foreach(download IN LISTS sdk_downloads)
+    if(download MATCHES "^firebase_cpp_sdk_windows_[0-9]+[.][0-9]+[.][0-9]+[.]zip([.]part)?$"
+       AND NOT download STREQUAL firebase_sdk_archive
+       AND NOT IS_SYMLINK "${CMAKE_BINARY_DIR}/${download}")
+        file(REMOVE "${CMAKE_BINARY_DIR}/${download}")
+    endif()
+endforeach()
+
 if(existing_version VERSION_EQUAL FIREBASE_SDK_VERSION)
     message(STATUS "Found Firebase SDK version ${existing_version}")
     set(FIREBASE_CPP_SDK_DIR $ENV{FIREBASE_CPP_SDK_DIR})
 else()
-    set(firebase_sdk_url "https://dl.google.com/firebase/sdk/cpp/firebase_cpp_sdk_windows_${FIREBASE_SDK_VERSION}.zip")
-    set(firebase_sdk_filename "${CMAKE_BINARY_DIR}/firebase_cpp_sdk_windows_${FIREBASE_SDK_VERSION}.zip")
+    set(firebase_sdk_url "https://dl.google.com/firebase/sdk/cpp/${firebase_sdk_archive}")
+    set(firebase_sdk_filename "${CMAKE_BINARY_DIR}/${firebase_sdk_archive}")
     # Extract each SDK version into its own folder, so a build after
     # FIREBASE_SDK_VERSION changes extracts the new SDK instead of reusing the
     # one extracted for the previous version.
     set(extracted_root "${CMAKE_BINARY_DIR}/extracted")
     set(extracted_path "${extracted_root}/${FIREBASE_SDK_VERSION}")
+
+    # Keep extracted/ itself. On Windows, recreating a directory immediately
+    # after deleting it can fail while deletion is still pending.
+    if(NOT IS_SYMLINK "${extracted_root}")
+        file(GLOB sdk_dirs RELATIVE "${extracted_root}" "${extracted_root}/[0-9]*")
+        foreach(sdk_dir IN LISTS sdk_dirs)
+            set(sdk_path "${extracted_root}/${sdk_dir}")
+            if(sdk_dir MATCHES "^[0-9]+[.][0-9]+[.][0-9]+([.]part)?$"
+               AND NOT sdk_dir STREQUAL FIREBASE_SDK_VERSION
+               AND IS_DIRECTORY "${sdk_path}" AND NOT IS_SYMLINK "${sdk_path}"
+               AND (sdk_dir MATCHES "[.]part$" OR IS_DIRECTORY "${sdk_path}/firebase_cpp_sdk_windows"))
+                file(REMOVE_RECURSE "${sdk_path}")
+            endif()
+        endforeach()
+        # The old, unversioned layout and its interrupted extraction.
+        foreach(legacy_dir "${extracted_root}/firebase_cpp_sdk_windows" "${extracted_root}.part")
+            if(IS_DIRECTORY "${legacy_dir}" AND NOT IS_SYMLINK "${legacy_dir}")
+                file(REMOVE_RECURSE "${legacy_dir}")
+            endif()
+        endforeach()
+    endif()
+
     # Download and extract under temporary names and rename only once each step
     # has finished, so a build that is interrupted or fails half way does not
     # leave a partial zip or a partial SDK that later builds take as the cache.
@@ -51,12 +87,6 @@ else()
     endif()
 
     if(NOT EXISTS ${extracted_path})
-        # Remove SDKs extracted for other versions (several GB each), including
-        # the one in extracted/ itself from before this layout. Keep extracted/
-        # itself: on Windows a folder that is still being deleted can't be
-        # created again right away.
-        file(GLOB stale_sdks "${extracted_root}/*")
-        file(REMOVE_RECURSE ${stale_sdks} "${extracted_root}.part")
         file(MAKE_DIRECTORY "${extracted_path}.part")
         file(ARCHIVE_EXTRACT INPUT ${firebase_sdk_filename}
              DESTINATION "${extracted_path}.part")
