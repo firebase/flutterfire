@@ -114,7 +114,8 @@ class FirebaseDatabase extends FirebasePlugin {
     }
 
     if (uri.pathSegments.isNotEmpty) {
-      return DatabaseReference._(_delegate.ref(uri.path));
+      // `ref()` takes a plain path, while `Uri.path` is percent-encoded.
+      return DatabaseReference._(_delegate.ref(Uri.decodeComponent(uri.path)));
     }
     return DatabaseReference._(_delegate.ref());
   }
