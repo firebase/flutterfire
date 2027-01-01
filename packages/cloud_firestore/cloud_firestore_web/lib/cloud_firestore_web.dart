@@ -15,6 +15,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_core_web/firebase_core_web.dart';
 import 'package:firebase_core_web/firebase_core_web_interop.dart'
     as core_interop;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 
 import 'src/collection_reference_web.dart';
@@ -39,6 +40,9 @@ class FirebaseFirestoreWeb extends FirebaseFirestorePlatform {
   firestore_interop.Firestore? _webFirestore;
 
   firestore_interop.FirestoreSettings? _interopSettings;
+
+  @visibleForTesting
+  JSObject? get interopSettingsForTest => _interopSettings as JSObject?;
 
   /// Lazily initialize [_webFirestore] on first method call
   firestore_interop.Firestore get _delegate {
@@ -193,44 +197,42 @@ class FirebaseFirestoreWeb extends FirebaseFirestorePlatform {
       }
       localCache = firestore_interop.persistentLocalCache(cacheSettings);
     }
-    if (firestoreSettings.host != null &&
-        firestoreSettings.sslEnabled != null) {
-      _interopSettings = firestore_interop.FirestoreSettings(
-        localCache: localCache,
-        host: firestoreSettings.host?.toJS,
-        ssl: firestoreSettings.sslEnabled?.toJS,
-        experimentalForceLongPolling:
-            firestoreSettings.webExperimentalForceLongPolling?.toJS,
-        experimentalAutoDetectLongPolling:
-            firestoreSettings.webExperimentalAutoDetectLongPolling?.toJS,
-        ignoreUndefinedProperties:
-            firestoreSettings.ignoreUndefinedProperties.toJS,
-      );
-    } else {
-      _interopSettings = firestore_interop.FirestoreSettings(
-        localCache: localCache,
-        experimentalForceLongPolling:
-            firestoreSettings.webExperimentalForceLongPolling?.toJS,
-        experimentalAutoDetectLongPolling:
-            firestoreSettings.webExperimentalAutoDetectLongPolling?.toJS,
-        ignoreUndefinedProperties:
-            firestoreSettings.ignoreUndefinedProperties.toJS,
-      );
+    final interopSettings = firestore_interop.FirestoreSettings(
+      localCache: localCache,
+      ignoreUndefinedProperties:
+          firestoreSettings.ignoreUndefinedProperties.toJS,
+    );
+    final host = firestoreSettings.host;
+    final sslEnabled = firestoreSettings.sslEnabled;
+    if (host != null && sslEnabled != null) {
+      interopSettings
+        ..host = host.toJS
+        ..ssl = sslEnabled.toJS;
     }
-    if (firestoreSettings.webExperimentalLongPollingOptions != null) {
-      // If this is null, it will throw an exception when initializing the Firestore instance via interop
-      JSAny experimentalLongPollingOptions =
-          firestore_interop.ExperimentalLongPollingOptions(
-                timeoutSeconds: firestoreSettings
-                    .webExperimentalLongPollingOptions
-                    ?.timeoutDuration
-                    ?.inSeconds
-                    .toJS,
-              )
-              as JSAny;
-      _interopSettings?.experimentalLongPollingOptions =
-          experimentalLongPollingOptions;
+    final forceLongPolling = firestoreSettings.webExperimentalForceLongPolling;
+    if (forceLongPolling != null) {
+      interopSettings.experimentalForceLongPolling = forceLongPolling.toJS;
     }
+    final autoDetectLongPolling =
+        firestoreSettings.webExperimentalAutoDetectLongPolling;
+    if (autoDetectLongPolling != null) {
+      interopSettings.experimentalAutoDetectLongPolling =
+          autoDetectLongPolling.toJS;
+    }
+    final longPollingOptions =
+        firestoreSettings.webExperimentalLongPollingOptions;
+    if (longPollingOptions != null) {
+      final experimentalLongPollingOptions =
+          firestore_interop.ExperimentalLongPollingOptions();
+      final timeoutDuration = longPollingOptions.timeoutDuration;
+      if (timeoutDuration != null) {
+        experimentalLongPollingOptions.timeoutSeconds =
+            timeoutDuration.inSeconds.toJS;
+      }
+      interopSettings.experimentalLongPollingOptions =
+          experimentalLongPollingOptions as JSAny;
+    }
+    _interopSettings = interopSettings;
   }
 
   @override

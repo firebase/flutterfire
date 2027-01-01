@@ -935,6 +935,12 @@ extension FirestoreSettingsExtension on FirestoreSettings {
   external set localCache(JSObject u);
 
   external set experimentalLongPollingOptions(JSAny v);
+
+  //ignore: avoid_setters_without_getters
+  external set experimentalForceLongPolling(JSBoolean v);
+
+  //ignore: avoid_setters_without_getters
+  external set experimentalAutoDetectLongPolling(JSBoolean v);
 }
 
 /// Options that configure the SDK’s underlying network transport (WebChannel) when long-polling is used

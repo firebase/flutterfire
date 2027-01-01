@@ -68,4 +68,54 @@ void main() {
     expect(settings, isNotNull);
     expect((settings?['cacheSizeBytes'] as JSNumber?)?.toDartInt, 50000000);
   });
+
+  test('settings omits unset long polling fields', () {
+    final firestore = FirebaseFirestoreWeb();
+
+    firestore.settings = const Settings();
+
+    final settings = firestore.interopSettingsForTest;
+    expect(settings, isNotNull);
+    expect(settings?.has('experimentalForceLongPolling'), isFalse);
+    expect(settings?.has('experimentalAutoDetectLongPolling'), isFalse);
+    expect(settings?.has('experimentalLongPollingOptions'), isFalse);
+  });
+
+  test('settings omits timeoutSeconds when the duration is unset', () {
+    final firestore = FirebaseFirestoreWeb();
+
+    firestore.settings = const Settings(
+      webExperimentalLongPollingOptions: WebExperimentalLongPollingOptions(),
+    );
+
+    final options =
+        firestore.interopSettingsForTest?['experimentalLongPollingOptions']
+            as JSObject?;
+    expect(options, isNotNull);
+    expect(options?.has('timeoutSeconds'), isFalse);
+  });
+
+  test('settings passes long polling values when they are set', () {
+    final firestore = FirebaseFirestoreWeb();
+
+    firestore.settings = const Settings(
+      webExperimentalForceLongPolling: true,
+      webExperimentalAutoDetectLongPolling: false,
+      webExperimentalLongPollingOptions: WebExperimentalLongPollingOptions(
+        timeoutDuration: Duration(seconds: 10),
+      ),
+    );
+
+    final settings = firestore.interopSettingsForTest;
+    expect(
+      (settings?['experimentalForceLongPolling'] as JSBoolean?)?.toDart,
+      isTrue,
+    );
+    expect(
+      (settings?['experimentalAutoDetectLongPolling'] as JSBoolean?)?.toDart,
+      isFalse,
+    );
+    final options = settings?['experimentalLongPollingOptions'] as JSObject?;
+    expect((options?['timeoutSeconds'] as JSNumber?)?.toDartInt, 10);
+  });
 }
