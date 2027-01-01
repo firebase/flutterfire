@@ -54,4 +54,33 @@ void main() {
     expect(child.key, 'a');
     expect(child.ref.path, 'messages/a');
   });
+
+  test('child events point snapshot.ref at the child', () {
+    final event = DatabaseEventWeb(
+      _FakeReference('messages'),
+      DatabaseEventType.childAdded,
+      database_interop.QueryEvent(
+        database_interop.DataSnapshot.getInstance(
+          _fakeSnapshot('a') as database_js.DataSnapshotJsImpl,
+        ),
+      ),
+    );
+
+    expect(event.snapshot.key, 'a');
+    expect(event.snapshot.ref.path, 'messages/a');
+  });
+
+  test('value events keep snapshot.ref at the queried location', () {
+    final event = DatabaseEventWeb(
+      _FakeReference('messages'),
+      DatabaseEventType.value,
+      database_interop.QueryEvent(
+        database_interop.DataSnapshot.getInstance(
+          _fakeSnapshot('messages') as database_js.DataSnapshotJsImpl,
+        ),
+      ),
+    );
+
+    expect(event.snapshot.ref.path, 'messages');
+  });
 }

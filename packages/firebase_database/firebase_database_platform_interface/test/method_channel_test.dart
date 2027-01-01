@@ -501,6 +501,7 @@ void main() {
 
         expect(event1.snapshot.key, path);
         expect(event1.snapshot.value, 1);
+        expect(event1.snapshot.ref.path, path);
         expect(event2.snapshot.key, path);
         expect(event2.snapshot.value, 2);
 
@@ -509,6 +510,39 @@ void main() {
         await Future.delayed(Duration.zero);
 
         expect(mockApi.log, <Matcher>[containsPair('method', 'queryObserve')]);
+      });
+
+      test('child events point snapshot.ref at the child', () async {
+        final QueryPlatform query = database.ref('users');
+
+        final events = AsyncQueue<DatabaseEventPlatform>();
+        final subscription = query
+            .onChildAdded(QueryModifiers([]))
+            .listen(events.add);
+        await Future<void>.delayed(Duration.zero);
+
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              eventChannel.name,
+              eventChannel.codec.encodeSuccessEnvelope({
+                'eventType': 'childAdded',
+                'previousChildKey': null,
+                'snapshot': {
+                  'key': 'alice',
+                  'value': {'age': 30},
+                  'priority': null,
+                  'childKeys': ['age'],
+                },
+              }),
+              (_) {},
+            );
+
+        final event = await events.remove();
+        await subscription.cancel();
+
+        expect(event.snapshot.key, 'alice');
+        expect(event.snapshot.ref.path, 'users/alice');
+        expect(event.snapshot.child('age').ref.path, 'users/alice/age');
       });
     });
 

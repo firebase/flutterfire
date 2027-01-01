@@ -15,6 +15,11 @@ class MethodChannelDatabaseEvent extends DatabaseEventPlatform {
 
   @override
   DataSnapshotPlatform get snapshot {
-    return MethodChannelDataSnapshot(_ref, Map.from(_data['snapshot']));
+    final snapshot = Map<String, dynamic>.from(_data['snapshot']);
+    // Child events carry a child of the queried location, not the location.
+    final ref = type == DatabaseEventType.value
+        ? _ref
+        : _ref.child(snapshot['key']);
+    return MethodChannelDataSnapshot(ref, snapshot);
   }
 }
