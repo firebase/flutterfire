@@ -4,9 +4,53 @@
 
 #include "flutter_window.h"
 
-#include <optional>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 
+#include <memory>
+#include <optional>
+#include <string>
+#include <variant>
+
+#include "firebase/app.h"
+#include "firebase/firestore.h"
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+// Registers a test-only channel used by the integration tests.
+void RegisterFirestoreSettingsChannel(flutter::BinaryMessenger* messenger) {
+  // The messenger keeps the handler after the channel object is destroyed.
+  flutter::MethodChannel<> channel(
+      messenger, "tests/firestore_settings",
+      &flutter::StandardMethodCodec::GetInstance());
+  channel.SetMethodCallHandler(
+      [](const flutter::MethodCall<>& call,
+         std::unique_ptr<flutter::MethodResult<>> result) {
+        // Returns the cache size the SDK instance of a database is configured
+        // with. The plugin must have created the instance before.
+        if (call.method_name() != "cacheSizeBytes") {
+          result->NotImplemented();
+          return;
+        }
+        const auto& arguments =
+            std::get<flutter::EncodableMap>(*call.arguments());
+        const auto& app_name = std::get<std::string>(
+            arguments.at(flutter::EncodableValue("appName")));
+        const auto& database_id = std::get<std::string>(
+            arguments.at(flutter::EncodableValue("databaseId")));
+        // GetInstance returns the instance the plugin created. The plugin owns
+        // it, so it must not be deleted here.
+        const firebase::firestore::Firestore* firestore =
+            firebase::firestore::Firestore::GetInstance(
+                firebase::App::GetInstance(app_name.c_str()),
+                database_id.c_str());
+        result->Success(
+            flutter::EncodableValue(firestore->settings().cache_size_bytes()));
+      });
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -29,6 +73,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  RegisterFirestoreSettingsChannel(flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() { this->Show(); });

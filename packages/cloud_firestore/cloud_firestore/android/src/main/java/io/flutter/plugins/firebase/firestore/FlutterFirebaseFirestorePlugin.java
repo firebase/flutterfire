@@ -351,7 +351,7 @@ public class FlutterFirebaseFirestorePlugin
         // This is the maximum amount of cache allowed:
         // https://firebase.google.com/docs/firestore/manage-data/enable-offline#configure_cache_size
         long cacheSizeBytes = 104857600L;
-        if (receivedCacheSizeBytes != null && receivedCacheSizeBytes != -1) {
+        if (receivedCacheSizeBytes != null) {
           cacheSizeBytes = receivedCacheSizeBytes;
         }
         builder.setLocalCacheSettings(

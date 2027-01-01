@@ -425,10 +425,7 @@ Firestore* GetFirestoreFromPigeon(const FirestorePigeonFirebaseApp& pigeonApp) {
     int64_t size = 104857600;
 
     if (pigeonApp.settings().cache_size_bytes()) {
-      const int64_t* cacheSizeBytes = pigeonApp.settings().cache_size_bytes();
-      if (*cacheSizeBytes != -1) {
-        size = *cacheSizeBytes;
-      }
+      size = *pigeonApp.settings().cache_size_bytes();
     }
 
     if (persistEnabled) {
