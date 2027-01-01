@@ -56,6 +56,15 @@ android {
     }
 }
 
+def firebaseCoreProject = findProject(':firebase_core')
+
+dependencies {
+    // MainActivity reads the settings of the SDK instances the plugin creates.
+    // The plugin does not expose the SDK at compile time, but packages it.
+    compileOnly platform("com.google.firebase:firebase-bom:${firebaseCoreProject.properties['FirebaseSDKVersion']}")
+    compileOnly 'com.google.firebase:firebase-firestore'
+}
+
 flutter {
     source = "../.."
 }

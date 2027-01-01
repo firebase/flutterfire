@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void runInstanceTests() {
@@ -452,6 +453,113 @@ void runInstanceTests() {
             .set({'some': 'data'});
       },
     );
+
+    // Returns the cache size the native SDK is configured with after a write.
+    // The write creates the native instance, and only then are the settings
+    // applied, so each call needs a databaseId that nothing else uses.
+    Future<int?> nativeCacheSize(
+      String databaseId, {
+      required int? cacheSizeBytes,
+      required bool writeReference,
+    }) async {
+      const channel = MethodChannel('tests/firestore_settings');
+      final firestore = FirebaseFirestore.instanceFor(
+        app: Firebase.app(),
+        databaseId: databaseId,
+      );
+      firestore.settings = Settings(
+        persistenceEnabled: true,
+        cacheSizeBytes: cacheSizeBytes,
+      );
+      firestore.useFirestoreEmulator('localhost', 8080);
+
+      try {
+        await firestore.doc('flutter-tests/cache-size').set({
+          'foo': writeReference
+              ? firestore.doc('flutter-tests/cache-size-target')
+              : 'bar',
+        });
+        return await channel.invokeMethod<int>('cacheSizeBytes', {
+          'appName': firestore.app.name,
+          'databaseId': databaseId,
+        });
+      } finally {
+        await firestore.terminate();
+      }
+    }
+
+    test(
+      'Settings() - `cacheSizeBytes` reaches the native SDK',
+      () async {
+        // Regression test for https://github.com/firebase/flutterfire/issues/19096
+        expect(
+          await nativeCacheSize(
+            'cache-size-unlimited',
+            cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+            writeReference: false,
+          ),
+          -1,
+        );
+        expect(
+          await nativeCacheSize(
+            'cache-size-omitted',
+            cacheSizeBytes: null,
+            writeReference: false,
+          ),
+          104857600,
+        );
+        expect(
+          await nativeCacheSize(
+            'cache-size-explicit',
+            cacheSizeBytes: 10000000,
+            writeReference: false,
+          ),
+          10000000,
+        );
+      },
+      skip:
+          kIsWeb ||
+          (defaultTargetPlatform != TargetPlatform.android &&
+              defaultTargetPlatform != TargetPlatform.windows),
+    );
+
+    test(
+      'Settings() - `cacheSizeBytes` on the DocumentReference codec path',
+      () async {
+        // Regression test for https://github.com/firebase/flutterfire/issues/19096
+        // Decoding the DocumentReference in the written data is what creates
+        // the native instance here, with settings read by the codec.
+        expect(
+          await nativeCacheSize(
+            'codec-cache-size-unlimited',
+            cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+            writeReference: true,
+          ),
+          -1,
+        );
+        expect(
+          await nativeCacheSize(
+            'codec-cache-size-omitted',
+            cacheSizeBytes: null,
+            writeReference: true,
+          ),
+          104857600,
+        );
+        expect(
+          await nativeCacheSize(
+            'codec-cache-size-explicit',
+            cacheSizeBytes: 10000000,
+            writeReference: true,
+          ),
+          10000000,
+        );
+      },
+      skip:
+          kIsWeb ||
+          (defaultTargetPlatform != TargetPlatform.android &&
+              defaultTargetPlatform != TargetPlatform.windows),
+    );
+
     test(
       '`PersistenceCacheIndexManager` with default persistence settings for each platform',
       () async {
