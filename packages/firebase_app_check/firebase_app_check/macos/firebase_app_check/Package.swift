@@ -31,6 +31,14 @@ let package = Package(
       resources: [
         .process("Resources")
       ]
-    )
+    ),
+    .testTarget(
+      name: "firebase_app_checkTests",
+      dependencies: [
+        "firebase_app_check",
+        .product(name: "FirebaseAppCheck", package: "firebase-ios-sdk"),
+      ],
+      path: "Tests/firebase_app_checkTests"
+    ),
   ]
 )
