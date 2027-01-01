@@ -40,4 +40,35 @@ void main() {
       },
     );
   });
+
+  group('refFromURL()', () {
+    const databaseURL = 'https://second-db.firebaseio.com';
+
+    test('decodes the path', () {
+      final database = FirebaseDatabase.instanceFor(
+        app: Firebase.app(),
+        databaseURL: databaseURL,
+      );
+
+      final ref = database.refFromURL('$databaseURL/users/John%20Smith');
+      expect(ref.key, 'John Smith');
+      expect(ref.parent?.key, 'users');
+
+      // `Uri` also encodes characters that were not encoded in the URL.
+      expect(database.refFromURL('$databaseURL/città').key, 'città');
+      expect(database.refFromURL('$databaseURL/100%25').key, '100%');
+      expect(database.refFromURL('$databaseURL/a%2520b').key, 'a%20b');
+      expect(database.refFromURL('$databaseURL/foo/bar').key, 'bar');
+    });
+
+    test('returns the root for a URL without a path', () {
+      final database = FirebaseDatabase.instanceFor(
+        app: Firebase.app(),
+        databaseURL: databaseURL,
+      );
+
+      expect(database.refFromURL(databaseURL).key, isNull);
+      expect(database.refFromURL('$databaseURL/').key, isNull);
+    });
+  });
 }
