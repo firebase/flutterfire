@@ -12,7 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import 'package:firebase_ai/src/error.dart';
+import 'package:firebase_ai/firebase_ai.dart';
+import 'package:firebase_ai/src/error.dart'
+    show ImagenImagesBlockedException, parseError;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
