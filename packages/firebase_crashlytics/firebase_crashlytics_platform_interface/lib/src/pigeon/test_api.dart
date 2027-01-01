@@ -69,6 +69,8 @@ abstract class TestFirebaseCrashlyticsHostApi {
 
   Future<void> setCustomKey(String key, String value);
 
+  Future<void> setBuildIdOverride(String? buildId);
+
   static void setUp(
     TestFirebaseCrashlyticsHostApi? api, {
     BinaryMessenger? binaryMessenger,
@@ -377,6 +379,38 @@ abstract class TestFirebaseCrashlyticsHostApi {
               final String arg_value = args[1]! as String;
               try {
                 await api.setCustomKey(arg_key, arg_value);
+                return wrapResponse(empty: true);
+              } on PlatformException catch (e) {
+                return wrapResponse(error: e);
+              } catch (e) {
+                return wrapResponse(
+                  error: PlatformException(
+                    code: 'error',
+                    message: e.toString(),
+                  ),
+                );
+              }
+            });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.firebase_crashlytics_platform_interface.FirebaseCrashlyticsHostApi.setBuildIdOverride$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        _testBinaryMessengerBinding!.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<Object?>(pigeonVar_channel, null);
+      } else {
+        _testBinaryMessengerBinding!.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<Object?>(pigeonVar_channel, (
+              Object? message,
+            ) async {
+              final List<Object?> args = message! as List<Object?>;
+              final String? arg_buildId = args[0] as String?;
+              try {
+                await api.setBuildIdOverride(arg_buildId);
                 return wrapResponse(empty: true);
               } on PlatformException catch (e) {
                 return wrapResponse(error: e);

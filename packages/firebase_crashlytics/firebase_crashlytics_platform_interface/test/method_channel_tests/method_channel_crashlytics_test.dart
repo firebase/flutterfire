@@ -262,6 +262,29 @@ void main() {
         },
       );
     });
+
+    group('setBuildIdOverride', () {
+      test('should call delegate method with build ID and null', () async {
+        await crashlytics.setBuildIdOverride('patch-build-id');
+        expect(hostApi.setBuildIdOverrideCalled, isTrue);
+        expect(hostApi.lastBuildIdOverride, 'patch-build-id');
+
+        await crashlytics.setBuildIdOverride(null);
+        expect(hostApi.lastBuildIdOverride, isNull);
+      });
+
+      test(
+        'catch a [PlatformException] error and throws a [FirebaseCrashlyticsException] error',
+        () async {
+          hostApi.throwPlatformException = true;
+
+          await testExceptionHandling(
+            'PLATFORM',
+            () => crashlytics.setBuildIdOverride('patch-build-id'),
+          );
+        },
+      );
+    });
   });
 }
 
@@ -287,6 +310,8 @@ class _TestFirebaseCrashlyticsHostApi
   String? lastUserIdentifier;
   String? lastCustomKey;
   String? lastCustomValue;
+  bool setBuildIdOverrideCalled = false;
+  String? lastBuildIdOverride;
 
   void reset() {
     throwPlatformException = false;
@@ -301,6 +326,8 @@ class _TestFirebaseCrashlyticsHostApi
     lastUserIdentifier = null;
     lastCustomKey = null;
     lastCustomValue = null;
+    setBuildIdOverrideCalled = false;
+    lastBuildIdOverride = null;
   }
 
   void _maybeThrow() {
@@ -372,5 +399,12 @@ class _TestFirebaseCrashlyticsHostApi
     _maybeThrow();
     lastCustomKey = key;
     lastCustomValue = value;
+  }
+
+  @override
+  Future<void> setBuildIdOverride(String? buildId) async {
+    _maybeThrow();
+    setBuildIdOverrideCalled = true;
+    lastBuildIdOverride = buildId;
   }
 }

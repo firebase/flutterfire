@@ -78,6 +78,7 @@ class FakeFirebaseCrashlyticsHostApi implements TestFirebaseCrashlyticsHostApi {
   String? lastUserIdentifier;
   String? lastCustomKey;
   String? lastCustomValue;
+  String? lastBuildIdOverride;
 
   void reset() {
     calls.clear();
@@ -87,6 +88,7 @@ class FakeFirebaseCrashlyticsHostApi implements TestFirebaseCrashlyticsHostApi {
     lastUserIdentifier = null;
     lastCustomKey = null;
     lastCustomValue = null;
+    lastBuildIdOverride = null;
   }
 
   @override
@@ -146,5 +148,11 @@ class FakeFirebaseCrashlyticsHostApi implements TestFirebaseCrashlyticsHostApi {
     calls.add('setCustomKey');
     lastCustomKey = key;
     lastCustomValue = value;
+  }
+
+  @override
+  Future<void> setBuildIdOverride(String? buildId) async {
+    calls.add('setBuildIdOverride');
+    lastBuildIdOverride = buildId;
   }
 }

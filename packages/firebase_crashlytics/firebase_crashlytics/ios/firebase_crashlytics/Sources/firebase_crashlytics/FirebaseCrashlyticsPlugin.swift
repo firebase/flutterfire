@@ -184,6 +184,13 @@ public class FirebaseCrashlyticsPlugin: NSObject, FLTFirebasePluginProtocol, Flu
     completion(.success(()))
   }
 
+  func setBuildIdOverride(
+    buildId: String?,
+    completion: @escaping (Result<Void, Error>) -> Void
+  ) {
+    completion(.success(()))
+  }
+
   // MARK: - Utilities
 
   private func generateFrame(errorElement: CrashlyticsStackFrame) -> StackFrame {

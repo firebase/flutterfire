@@ -371,6 +371,7 @@ protocol FirebaseCrashlyticsHostApi {
     completion: @escaping (Result<Bool, Error>) -> Void)
   func setUserIdentifier(identifier: String, completion: @escaping (Result<Void, Error>) -> Void)
   func setCustomKey(key: String, value: String, completion: @escaping (Result<Void, Error>) -> Void)
+  func setBuildIdOverride(buildId: String?, completion: @escaping (Result<Void, Error>) -> Void)
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -586,6 +587,27 @@ class FirebaseCrashlyticsHostApiSetup {
       }
     } else {
       setCustomKeyChannel.setMessageHandler(nil)
+    }
+    let setBuildIdOverrideChannel = FlutterBasicMessageChannel(
+      name:
+        "dev.flutter.pigeon.firebase_crashlytics_platform_interface.FirebaseCrashlyticsHostApi.setBuildIdOverride\(channelSuffix)",
+      binaryMessenger: binaryMessenger, codec: codec
+    )
+    if let api {
+      setBuildIdOverrideChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let buildIdArg: String? = nilOrValue(args[0])
+        api.setBuildIdOverride(buildId: buildIdArg) { result in
+          switch result {
+          case .success:
+            reply(wrapResult(nil))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      setBuildIdOverrideChannel.setMessageHandler(nil)
     }
   }
 }

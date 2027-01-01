@@ -92,4 +92,7 @@ abstract class FirebaseCrashlyticsHostApi {
 
   @asyncCallback
   void setCustomKey(String key, String value);
+
+  @asyncCallback
+  void setBuildIdOverride(String? buildId);
 }
