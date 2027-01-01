@@ -1,3 +1,7 @@
+## 4.12.1
+
+ - **FIX**(messaging): retry background handler registration ([#19049](https://github.com/firebase/flutterfire/issues/19049)). ([5faff75a](https://github.com/firebase/flutterfire/commit/5faff75a38e66590c9a0d55f0bb942692336cf02))
+
 ## 4.12.0
 
  - **FIX**: pass analyze and format on Flutter 3.50 ([#18950](https://github.com/firebase/flutterfire/issues/18950)). ([e5339880](https://github.com/firebase/flutterfire/commit/e53398808f6d78b293d4ac1455f296b9257a096d))

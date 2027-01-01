@@ -1,3 +1,8 @@
+## 0.4.3
+
+ - **FIX**(firebase_data_connect): keep the right second for pre-1970 timestamp fractions ([#19008](https://github.com/firebase/flutterfire/issues/19008)). ([5c073cfd](https://github.com/firebase/flutterfire/commit/5c073cfd35791a5e160e4a2d40e09900eddde8a2))
+ - **FIX**(firebase_data_connect): preserve leading zeros in timestamp fractions ([#19006](https://github.com/firebase/flutterfire/issues/19006)). ([81232fca](https://github.com/firebase/flutterfire/commit/81232fca8296168b6b4aaf203179ba8ef060bff5))
+
 ## 0.4.2
 
  - **FIX**: pass analyze and format on Flutter 3.50 ([#18950](https://github.com/firebase/flutterfire/issues/18950)). ([e5339880](https://github.com/firebase/flutterfire/commit/e53398808f6d78b293d4ac1455f296b9257a096d))

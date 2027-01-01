@@ -1,3 +1,12 @@
+## 7.2.0
+
+ - **FIX**(auth,windows): populate ID token claims and metadata ([#19050](https://github.com/firebase/flutterfire/issues/19050)). ([581348da](https://github.com/firebase/flutterfire/commit/581348da88b5df7030b12464cdb168a48e80b520))
+ - **FIX**(auth): surface generateSecret failures as FirebaseAuthException ([#19034](https://github.com/firebase/flutterfire/issues/19034)). ([97cc73ff](https://github.com/firebase/flutterfire/commit/97cc73fff05351eafd1ce46e772d3f132793fdbe))
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+ - **FEAT**(auth,web): let apps keep the Auth emulator origin outside debug ([#19013](https://github.com/firebase/flutterfire/issues/19013)). ([703f1023](https://github.com/firebase/flutterfire/commit/703f102378864013a136649f028390d24f1e6c14))
+ - **DOCS**(firebase_auth): correct plist filename and REVERSED_CLIENT_ID key in example README ([#18915](https://github.com/firebase/flutterfire/issues/18915)). ([c4ec4145](https://github.com/firebase/flutterfire/commit/c4ec41457744e3e53894c61cbfa55b112d17886c))
+
 ## 7.1.0
 
  - **FIX**(auth,android): keep the Auth error code when getIdToken fails ([#18957](https://github.com/firebase/flutterfire/issues/18957)). ([4cc02f2b](https://github.com/firebase/flutterfire/commit/4cc02f2b82b4a8defe1b9cbf291446b104d300d0))

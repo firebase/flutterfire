@@ -1,3 +1,10 @@
+## 5.3.0
+
+ - **FIX**(core,windows): don't reuse a partial Firebase SDK download or extraction ([#19043](https://github.com/firebase/flutterfire/issues/19043)). ([6f05ff4a](https://github.com/firebase/flutterfire/commit/6f05ff4af4c71deb6e851f566822873d33f50df3))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+ - **FEAT**(core): bump Firebase Android SDK to 35.3.0 ([#19063](https://github.com/firebase/flutterfire/issues/19063)). ([4ca4a4d4](https://github.com/firebase/flutterfire/commit/4ca4a4d48a5eee7c66b8240e0349206e20a6aad2))
+ - **FEAT**(core): bump Firebase C++ SDK to 14.2.0 ([#18978](https://github.com/firebase/flutterfire/issues/18978)). ([e6f7fc84](https://github.com/firebase/flutterfire/commit/e6f7fc84be1f4004c70bac416600808a431fa2e6))
+
 ## 5.2.0
 
  - **FIX**(app_check,apple): use the provider passed to activate() on Flutter 3.50 ([#18968](https://github.com/firebase/flutterfire/issues/18968)). ([d0fec9cc](https://github.com/firebase/flutterfire/commit/d0fec9cc817eb9d8e2cf72b543a2460fc3f66e2d))

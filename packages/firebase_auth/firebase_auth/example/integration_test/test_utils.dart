@@ -61,8 +61,34 @@ Future<void> emulatorClearAllUsers() async {
 
 /// Disable a specific user by uid.
 Future<void> emulatorDisableUser(String uid) async {
-  String body = jsonEncode({'disableUser': true, 'localId': uid});
-  await http.post(
+  await _emulatorUpdateAccount({'disableUser': true, 'localId': uid});
+}
+
+/// Enable a specific user by uid.
+Future<void> emulatorEnableUser(String uid) async {
+  await _emulatorUpdateAccount({'disableUser': false, 'localId': uid});
+}
+
+/// Replace the phone second factors of a specific user by uid on the server,
+/// as an administrator would. An empty list removes all of them.
+Future<void> emulatorSetPhoneMultiFactors(
+  String uid,
+  List<String> phoneNumbers,
+) async {
+  await _emulatorUpdateAccount({
+    'localId': uid,
+    'mfa': {
+      'enrollments': [
+        for (final (index, phoneNumber) in phoneNumbers.indexed)
+          {'mfaEnrollmentId': 'phone-$index', 'phoneInfo': phoneNumber},
+      ],
+    },
+  });
+}
+
+Future<void> _emulatorUpdateAccount(Map<String, Object> fields) async {
+  String body = jsonEncode(fields);
+  final response = await http.post(
     Uri.parse(
       'http://$testEmulatorHost:$testEmulatorPort/identitytoolkit.googleapis.com/v1/accounts:update',
     ),
@@ -73,6 +99,11 @@ Future<void> emulatorDisableUser(String uid) async {
     },
     body: body,
   );
+  if (response.statusCode != 200) {
+    throw Exception(
+      'accounts:update failed: ${response.statusCode} ${response.body}',
+    );
+  }
 }
 
 /// Retrieve a sms phone authentication code that may have been sent for a specific

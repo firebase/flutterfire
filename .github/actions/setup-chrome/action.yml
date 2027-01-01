@@ -1,0 +1,202 @@
+name: 'Setup Chrome and chromedriver (self-hosted Linux)'
+description: >-
+  Ensures a version-matched Chrome for Testing and chromedriver pair is
+  installed, cached, and exported via CHROME_EXECUTABLE and CHROMEWEBDRIVER
+  on self-hosted Linux runners that do not preinstall Chrome.
+
+runs:
+  using: 'composite'
+  steps:
+    - id: check
+      name: Check for preinstalled Chrome and chromedriver
+      shell: bash
+      run: |
+        set -euo pipefail
+        if command -v google-chrome >/dev/null 2>&1 \
+           && [ -n "${CHROMEWEBDRIVER:-}" ] \
+           && [ -f "${CHROMEWEBDRIVER}/chromedriver" ] \
+           && [ -x "${CHROMEWEBDRIVER}/chromedriver" ]; then
+          CHROME_BIN="$(command -v google-chrome)"
+          if [ -n "${CHROME_EXECUTABLE:-}" ] && [ -f "$CHROME_EXECUTABLE" ] && [ -x "$CHROME_EXECUTABLE" ]; then
+            CHROME_BIN="$CHROME_EXECUTABLE"
+          fi
+          echo "$CHROMEWEBDRIVER" >> "$GITHUB_PATH"
+          echo "CHROME_EXECUTABLE=${CHROME_BIN}" >> "$GITHUB_ENV"
+          "$CHROME_BIN" --version
+          "$CHROMEWEBDRIVER/chromedriver" --version
+          echo "preinstalled=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "preinstalled=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Ensure Setup Chrome prerequisites
+      if: steps.check.outputs.preinstalled != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        missing=()
+        command -v curl >/dev/null 2>&1 || missing+=(curl)
+        command -v python3 >/dev/null 2>&1 || missing+=(python3)
+        if command -v dpkg >/dev/null 2>&1; then
+          dpkg -s ca-certificates >/dev/null 2>&1 || missing+=(ca-certificates)
+        fi
+        if (( ${#missing[@]} > 0 )); then
+          SUDO=""
+          if [ "$(id -u)" -ne 0 ]; then
+            SUDO="sudo"
+          fi
+          $SUDO apt-get update -qq
+          $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+        fi
+
+    - id: resolve
+      if: steps.check.outputs.preinstalled != 'true'
+      name: Resolve latest Stable Chrome for Testing
+      shell: bash
+      env:
+        RUNNER_ARCH_VAL: ${{ runner.arch }}
+      run: |
+        set -euo pipefail
+        MANIFEST="${RUNNER_TEMP:-/tmp}/cft_versions.json"
+        curl -fsSL --retry 3 --retry-delay 2 --max-time 60 \
+          -o "$MANIFEST" \
+          "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json"
+        MANIFEST="$MANIFEST" python3 - <<'PY' >> "$GITHUB_OUTPUT"
+        import json, os, sys
+
+        runner_arch = os.environ["RUNNER_ARCH_VAL"].strip().upper()
+        if runner_arch == "X64":
+            cft_platform = "linux64"
+        elif runner_arch == "ARM64":
+            cft_platform = "linux-arm64"
+        else:
+            sys.exit(f"Unsupported Linux runner architecture for Chrome for Testing: {runner_arch!r}")
+
+        with open(os.environ["MANIFEST"], encoding="utf-8") as f:
+            data = json.load(f)
+
+        stable = data["channels"]["Stable"]
+        version = stable["version"]
+        downloads = stable["downloads"]
+
+        def pick(kind):
+            for entry in downloads.get(kind, []):
+                if entry.get("platform") == cft_platform:
+                    return entry["url"]
+            sys.exit(f"Missing {cft_platform} download for {kind} in Chrome for Testing {version}")
+
+        tool_cache = os.environ.get("RUNNER_TOOL_CACHE") or os.path.expanduser("~/.chrome-for-testing")
+        install_dir = os.path.join(tool_cache, "chrome-for-testing", f"{version}-{cft_platform}")
+        print(f"version={version}")
+        print(f"platform={cft_platform}")
+        print(f"chrome-url={pick('chrome')}")
+        print(f"chromedriver-url={pick('chromedriver')}")
+        print(f"install-dir={install_dir}")
+        PY
+        rm -f "$MANIFEST"
+
+    - id: restore-chrome
+      if: steps.check.outputs.preinstalled != 'true'
+      name: Restore Chrome for Testing cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      continue-on-error: true
+      with:
+        path: ${{ steps.resolve.outputs.install-dir }}
+        key: chrome-for-testing-${{ steps.resolve.outputs.platform }}-${{ steps.resolve.outputs.version }}
+
+    - name: Install Chromium shared libraries
+      if: steps.check.outputs.preinstalled != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        SUDO=""
+        if [ "$(id -u)" -ne 0 ]; then
+          SUDO="sudo"
+        fi
+        $SUDO apt-get update -qq
+        # Handle Ubuntu 24.04+/26.04 t64 package renames cleanly.
+        resolve_pkg() {
+          if apt-cache show "${1}t64" >/dev/null 2>&1; then
+            echo "${1}t64"
+          else
+            echo "$1"
+          fi
+        }
+        pkgs=(
+          ca-certificates
+          fonts-liberation
+          libdrm2
+          libgbm1
+          libnspr4
+          libnss3
+          libu2f-udev
+          libvulkan1
+          libxcomposite1
+          libxdamage1
+          libxfixes3
+          libxkbcommon0
+          libxrandr2
+          unzip
+          xdg-utils
+          "$(resolve_pkg libasound2)"
+          "$(resolve_pkg libatk-bridge2.0-0)"
+          "$(resolve_pkg libatk1.0-0)"
+          "$(resolve_pkg libatspi2.0-0)"
+          "$(resolve_pkg libcups2)"
+          "$(resolve_pkg libglib2.0-0)"
+          "$(resolve_pkg libgtk-3-0)"
+          "$(resolve_pkg libpango-1.0-0)"
+        )
+        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${pkgs[@]}"
+
+    - name: Download Chrome for Testing and chromedriver
+      if: steps.check.outputs.preinstalled != 'true' && steps.restore-chrome.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        CHROME_URL: ${{ steps.resolve.outputs.chrome-url }}
+        DRIVER_URL: ${{ steps.resolve.outputs.chromedriver-url }}
+        INSTALL_DIR: ${{ steps.resolve.outputs.install-dir }}
+        CFT_PLATFORM: ${{ steps.resolve.outputs.platform }}
+      run: |
+        set -euo pipefail
+        rm -rf "$INSTALL_DIR"
+        mkdir -p "$INSTALL_DIR"
+        CHROME_ZIP="${RUNNER_TEMP:-/tmp}/chrome-${CFT_PLATFORM}.zip"
+        DRIVER_ZIP="${RUNNER_TEMP:-/tmp}/chromedriver-${CFT_PLATFORM}.zip"
+        curl -fsSL --retry 3 --retry-delay 2 -o "$CHROME_ZIP" "$CHROME_URL"
+        curl -fsSL --retry 3 --retry-delay 2 -o "$DRIVER_ZIP" "$DRIVER_URL"
+        unzip -q -o "$CHROME_ZIP" -d "$INSTALL_DIR"
+        unzip -q -o "$DRIVER_ZIP" -d "$INSTALL_DIR"
+        rm -f "$CHROME_ZIP" "$DRIVER_ZIP"
+        ln -sf "${INSTALL_DIR}/chrome-${CFT_PLATFORM}/chrome" "${INSTALL_DIR}/chrome-${CFT_PLATFORM}/google-chrome"
+        chmod +x "${INSTALL_DIR}/chrome-${CFT_PLATFORM}/chrome" "${INSTALL_DIR}/chromedriver-${CFT_PLATFORM}/chromedriver"
+
+    - name: Save Chrome for Testing cache
+      if: steps.check.outputs.preinstalled != 'true' && steps.restore-chrome.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      continue-on-error: true
+      with:
+        path: ${{ steps.resolve.outputs.install-dir }}
+        key: chrome-for-testing-${{ steps.resolve.outputs.platform }}-${{ steps.resolve.outputs.version }}
+
+    - name: Export Chrome and chromedriver paths
+      if: steps.check.outputs.preinstalled != 'true'
+      shell: bash
+      env:
+        INSTALL_DIR: ${{ steps.resolve.outputs.install-dir }}
+        CFT_PLATFORM: ${{ steps.resolve.outputs.platform }}
+      run: |
+        set -euo pipefail
+        CHROME_DIR="${INSTALL_DIR}/chrome-${CFT_PLATFORM}"
+        DRIVER_DIR="${INSTALL_DIR}/chromedriver-${CFT_PLATFORM}"
+        ln -sf "${CHROME_DIR}/chrome" "${CHROME_DIR}/google-chrome"
+        {
+          echo "$CHROME_DIR"
+          echo "$DRIVER_DIR"
+        } >> "$GITHUB_PATH"
+        {
+          echo "CHROME_EXECUTABLE=${CHROME_DIR}/chrome"
+          echo "CHROMEWEBDRIVER=${DRIVER_DIR}"
+        } >> "$GITHUB_ENV"
+        "${CHROME_DIR}/google-chrome" --version
+        "${DRIVER_DIR}/chromedriver" --version

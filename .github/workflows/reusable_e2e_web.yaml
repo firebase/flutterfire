@@ -91,6 +91,15 @@ on:
           Passed down from nightly.yaml. Shortens the job timeout to 5 minutes.
         type: boolean
         default: false
+      linux-runner:
+        description: >-
+          Optional custom self-hosted Linux runner label. When empty (default),
+          runs on ubuntu-latest with the hosted setup actions and preinstalled
+          Chrome/chromedriver. Callers passing a self-hosted runner label are
+          responsible for gating untrusted events such as fork pull requests.
+        type: string
+        required: false
+        default: ''
     secrets:
       # `required: false` so the emulator-tier callers can omit the `secrets:`
       # block entirely. The live-tier callers declare them as required and pass
@@ -114,7 +123,7 @@ jobs:
        github.actor != 'dependabot[bot]')
     permissions:
       contents: read
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.linux-runner || 'ubuntu-latest' }}
     env:
       # Inputs consumed inside run: scripts are routed through env so their
       # values are data, never shell/template code (zizmor: template-injection).
@@ -127,6 +136,7 @@ jobs:
       - uses: ./.github/actions/setup-flutterfire
         timeout-minutes: 15
         with:
+          self-hosted: ${{ inputs.linux-runner != '' && 'true' || 'false' }}
           node: ${{ inputs.use-firebase-emulators && 'true' || 'false' }}
           java: ${{ inputs.use-firebase-emulators && 'true' || 'false' }}
           flutter-version: ${{ inputs.flutter-version }}
@@ -136,10 +146,14 @@ jobs:
       # that is matched to it — that pairing IS our pinning strategy, so we use
       # the image binaries rather than downloading our own.
       - name: 'Set up Chrome and chromedriver'
+        if: inputs.linux-runner == ''
         run: |
           echo "$CHROMEWEBDRIVER" >> "$GITHUB_PATH"
           google-chrome --version
           "$CHROMEWEBDRIVER/chromedriver" --version
+      - name: 'Set up Chrome and chromedriver (self-hosted)'
+        if: inputs.linux-runner != ''
+        uses: ./.github/actions/setup-chrome
       - name: Inject Firebase config
         if: inputs.inject-config-secrets
         # The `flutterfire-e2e-tests` project config lives in repository

@@ -16,7 +16,7 @@ let package = Package(
     .library(name: "firebase-app-check", targets: ["firebase_app_check"])
   ],
   dependencies: [
-    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.2.0"),
+    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.3.0"),
     .package(name: "firebase_core", path: "../firebase_core"),
     .package(name: "FlutterFramework", path: "../FlutterFramework"),
   ],
@@ -31,6 +31,14 @@ let package = Package(
       resources: [
         .process("Resources")
       ]
-    )
+    ),
+    .testTarget(
+      name: "firebase_app_checkTests",
+      dependencies: [
+        "firebase_app_check",
+        .product(name: "FirebaseAppCheck", package: "firebase-ios-sdk"),
+      ],
+      path: "Tests/firebase_app_checkTests"
+    ),
   ]
 )

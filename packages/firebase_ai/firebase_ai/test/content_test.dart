@@ -15,6 +15,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:firebase_ai/firebase_ai.dart' as public_api;
 import 'package:firebase_ai/src/api.dart';
 import 'package:firebase_ai/src/content.dart';
 import 'package:firebase_ai/src/error.dart';
@@ -148,11 +149,8 @@ void main() {
 
   group('Part tests', () {
     test('TextPart with isThought and thoughtSignature toJson', () {
-      const part = TextPart.forTest(
-        'Test',
-        isThought: true,
-        thoughtSignature: 'sig',
-      );
+      const part = TextPart('Test', isThought: true, thoughtSignature: 'sig');
+      expect(part.thoughtSignature, 'sig');
       final json = part.toJson() as Map;
       expect(json['text'], 'Test');
       expect(json['thought'], true);
@@ -199,12 +197,13 @@ void main() {
     });
 
     test('DataPart with isThought and thoughtSignature toJson', () {
-      final part = InlineDataPart.forTest(
+      final part = InlineDataPart(
         'image/png',
         Uint8List(0),
         isThought: true,
         thoughtSignature: 'sig',
       );
+      expect(part.thoughtSignature, 'sig');
       final json = part.toJson() as Map;
       final inlineData = json['inlineData'] as Map;
       expect(inlineData['mimeType'], 'image/png');
@@ -256,7 +255,7 @@ void main() {
     });
 
     test('FunctionCall with isThought and thoughtSignature toJson', () {
-      const part = FunctionCall.forTest(
+      const part = FunctionCall(
         'myFunction',
         {
           'arguments': [
@@ -267,6 +266,7 @@ void main() {
         isThought: true,
         thoughtSignature: 'sig',
       );
+      expect(part.thoughtSignature, 'sig');
       final json = part.toJson() as Map;
       final functionCall = json['functionCall'] as Map;
       expect(functionCall['name'], 'myFunction');
@@ -305,16 +305,19 @@ void main() {
     });
 
     test('FileData with isThought and thoughtSignature toJson', () {
-      const part = FileData.forTest(
+      const part = FileData(
         'image/png',
         'gs://bucket-name/path',
         isThought: true,
+        thoughtSignature: 'sig',
       );
+      expect(part.thoughtSignature, 'sig');
       final json = part.toJson() as Map;
       final fileData = json['file_data'] as Map;
       expect(fileData['mime_type'], 'image/png');
       expect(fileData['file_uri'], 'gs://bucket-name/path');
       expect(json['thought'], true);
+      expect(json['thoughtSignature'], 'sig');
     });
 
     test('FileData serializes mediaResolution', () {
@@ -332,9 +335,199 @@ void main() {
         'mediaResolution': {'level': 'MEDIA_RESOLUTION_HIGH'},
       });
     });
+
+    test(
+      'public thoughtSignature getter and round-trip across model-signed parts',
+      () {
+        final parts = <Part>[
+          const TextPart('hello', thoughtSignature: 'sig-text'),
+          InlineDataPart(
+            'image/png',
+            Uint8List.fromList([1, 2, 3]),
+            thoughtSignature: 'sig-inline',
+          ),
+          const FileData(
+            'image/jpeg',
+            'gs://bucket/img.jpg',
+            thoughtSignature: 'sig-file',
+          ),
+          const FunctionCall(
+            'lookupWeather',
+            {'city': 'MTV'},
+            id: 'call-1',
+            thoughtSignature: 'sig-fc',
+          ),
+          ExecutableCodePart(
+            language: CodeLanguage.python,
+            code: 'print(42)',
+            thoughtSignature: 'sig-exec',
+          ),
+          CodeExecutionResultPart(
+            outcome: Outcome.ok,
+            output: '42',
+            thoughtSignature: 'sig-result',
+          ),
+        ];
+
+        final expectedSignatures = [
+          'sig-text',
+          'sig-inline',
+          'sig-file',
+          'sig-fc',
+          'sig-exec',
+          'sig-result',
+        ];
+
+        for (var i = 0; i < parts.length; i++) {
+          final part = parts[i];
+          expect(part.thoughtSignature, expectedSignatures[i]);
+          final serialized = part.toJson() as Map<String, Object?>;
+          expect(serialized['thoughtSignature'], expectedSignatures[i]);
+          final roundTripped = parsePart(serialized);
+          expect(roundTripped, matchesPart(part));
+          expect(roundTripped.thoughtSignature, expectedSignatures[i]);
+        }
+
+        const fnResponse = FunctionResponse('lookupWeather', {'temp': 72});
+        expect(fnResponse.thoughtSignature, isNull);
+        expect(
+          (fnResponse.toJson() as Map<String, Object?>).containsKey(
+            'thoughtSignature',
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test('deprecated forTest constructors preserve thoughtSignature', () {
+      // ignore: deprecated_member_use_from_same_package
+      const text = TextPart.forTest('hi', thoughtSignature: 'sig-1');
+      // ignore: deprecated_member_use_from_same_package
+      final inline = InlineDataPart.forTest(
+        'image/png',
+        Uint8List(0),
+        thoughtSignature: 'sig-2',
+      );
+      // ignore: deprecated_member_use_from_same_package
+      const fnCall = FunctionCall.forTest('fn', {}, thoughtSignature: 'sig-3');
+      // ignore: deprecated_member_use_from_same_package
+      const file = FileData.forTest(
+        'image/png',
+        'gs://b/p',
+        thoughtSignature: 'sig-4',
+      );
+      expect(text.thoughtSignature, 'sig-1');
+      expect(inline.thoughtSignature, 'sig-2');
+      expect(fnCall.thoughtSignature, 'sig-3');
+      expect(file.thoughtSignature, 'sig-4');
+    });
+
+    test(
+      'omits null thoughtSignature and passes through empty string on signed parts',
+      () {
+        List<Part> buildSignedParts(String? signature) => [
+          TextPart('hello', thoughtSignature: signature),
+          InlineDataPart(
+            'image/png',
+            Uint8List.fromList([1, 2, 3]),
+            thoughtSignature: signature,
+          ),
+          FileData(
+            'image/jpeg',
+            'gs://bucket/img.jpg',
+            thoughtSignature: signature,
+          ),
+          FunctionCall(
+            'lookupWeather',
+            const {'city': 'MTV'},
+            id: 'call-1',
+            thoughtSignature: signature,
+          ),
+          ExecutableCodePart(
+            language: CodeLanguage.python,
+            code: 'print(42)',
+            thoughtSignature: signature,
+          ),
+          CodeExecutionResultPart(
+            outcome: Outcome.ok,
+            output: '42',
+            thoughtSignature: signature,
+          ),
+        ];
+
+        for (final part in buildSignedParts(null)) {
+          expect(part.thoughtSignature, isNull);
+          final json = part.toJson() as Map<String, Object?>;
+          expect(json.containsKey('thoughtSignature'), isFalse);
+          final roundTripped = parsePart(json);
+          expect(roundTripped, matchesPart(part));
+          expect(roundTripped.thoughtSignature, isNull);
+        }
+
+        for (final part in buildSignedParts('')) {
+          expect(part.thoughtSignature, '');
+          final json = part.toJson() as Map<String, Object?>;
+          expect(json.containsKey('thoughtSignature'), isTrue);
+          expect(json['thoughtSignature'], '');
+          final roundTripped = parsePart(json);
+          expect(roundTripped, matchesPart(part));
+          expect(roundTripped.thoughtSignature, '');
+        }
+      },
+    );
+
+    test(
+      'constructs all model-signed parts with thoughtSignature through the public API',
+      () {
+        final parts = <public_api.Part>[
+          const public_api.TextPart('hello', thoughtSignature: 'sig-text'),
+          public_api.InlineDataPart(
+            'image/png',
+            Uint8List.fromList([1, 2, 3]),
+            thoughtSignature: 'sig-inline',
+          ),
+          const public_api.FileData(
+            'image/jpeg',
+            'gs://bucket/img.jpg',
+            thoughtSignature: 'sig-file',
+          ),
+          const public_api.FunctionCall(
+            'lookupWeather',
+            {'city': 'MTV'},
+            id: 'call-1',
+            thoughtSignature: 'sig-call',
+          ),
+          public_api.ExecutableCodePart(
+            language: public_api.CodeLanguage.python,
+            code: 'print(42)',
+            thoughtSignature: 'sig-code',
+          ),
+          public_api.CodeExecutionResultPart(
+            outcome: public_api.Outcome.ok,
+            output: '42',
+            thoughtSignature: 'sig-result',
+          ),
+        ];
+
+        expect(parts.map((part) => part.thoughtSignature).toList(), [
+          'sig-text',
+          'sig-inline',
+          'sig-file',
+          'sig-call',
+          'sig-code',
+          'sig-result',
+        ]);
+      },
+    );
   });
 
   group('parsePart', () {
+    test('parses explicit null thoughtSignature as null', () {
+      final part = parsePart({'text': 'hello', 'thoughtSignature': null});
+      expect(part, matchesPart(const TextPart('hello')));
+      expect(part.thoughtSignature, isNull);
+    });
+
     test('parses TextPart correctly', () {
       final json = {'text': 'Hello, world!'};
       final result = parsePart(json);

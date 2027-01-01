@@ -63,6 +63,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -96,6 +97,7 @@ public class FlutterFirebaseFirestorePlugin
   private final Map<String, StreamHandler> streamHandlers = new HashMap<>();
   private final Map<String, OnTransactionResultListener> transactionHandlers = new HashMap<>();
   private final Map<String, ExecutorService> snapshotDeliveryExecutors = new ConcurrentHashMap<>();
+  private final Map<String, ExecutorService> operationExecutors = new ConcurrentHashMap<>();
 
   // Used in the decoder to know which ServerTimestampBehavior to use
   public static final Map<Integer, DocumentSnapshot.ServerTimestampBehavior>
@@ -383,11 +385,76 @@ public class FlutterFirebaseFirestorePlugin
 
   private ExecutorService snapshotDeliveryExecutor(
       GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app) {
+    return serialExecutor(snapshotDeliveryExecutors, app);
+  }
+
+  private static ExecutorService serialExecutor(
+      Map<String, ExecutorService> executors,
+      GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app) {
     String key = app.getAppName() + "|" + app.getDatabaseURL();
-    return snapshotDeliveryExecutors.computeIfAbsent(
+    return executors.computeIfAbsent(
         key,
         ignored ->
             new ThreadPoolExecutor(0, 1, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>()));
+  }
+
+  private interface SuccessHandler<T> {
+    void onSuccess(T value) throws Exception;
+  }
+
+  private interface ErrorHandler {
+    void onError(Exception exception);
+  }
+
+  /**
+   * Starts Firestore operations in the order Dart issued them.
+   *
+   * <p>Firestore applies writes in the order it receives them, so starting them from the concurrent
+   * {@code cachedThreadPool} let an older write win over a newer one (see #19097). Document and
+   * query gets go through the same queue so that they see the writes issued before them.
+   *
+   * <p>Only the call into the SDK runs on the queue. The outcome is handled on {@code
+   * cachedThreadPool}, because a write made offline doesn't complete until the network is back and
+   * must not hold up the operations behind it.
+   */
+  private <T> void executeInOrder(
+      GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
+      Callable<Task<T>> operation,
+      SuccessHandler<T> successHandler,
+      ErrorHandler errorHandler) {
+    serialExecutor(operationExecutors, app)
+        .execute(
+            () -> {
+              Task<T> task;
+              try {
+                task = operation.call();
+              } catch (Exception e) {
+                errorHandler.onError(e);
+                return;
+              }
+              task.addOnCompleteListener(
+                  cachedThreadPool,
+                  completedTask -> {
+                    try {
+                      // Returns immediately. Used to report failures as an ExecutionException,
+                      // which is what the error conversion expects.
+                      successHandler.onSuccess(Tasks.await(completedTask));
+                    } catch (Exception e) {
+                      errorHandler.onError(e);
+                    }
+                  });
+            });
+  }
+
+  private void executeInOrder(
+      GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
+      Callable<Task<Void>> operation,
+      GeneratedAndroidFirebaseFirestore.VoidResult result) {
+    executeInOrder(
+        app,
+        operation,
+        ignored -> result.success(),
+        exception -> ExceptionConverter.sendErrorToFlutter(result, exception));
   }
 
   @Override
@@ -443,81 +510,47 @@ public class FlutterFirebaseFirestorePlugin
   public void clearPersistence(
       @NonNull GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
       @NonNull GeneratedAndroidFirebaseFirestore.VoidResult result) {
-    cachedThreadPool.execute(
-        () -> {
-          try {
-            FirebaseFirestore firestore = getFirestoreFromPigeon(app);
-            Tasks.await(firestore.clearPersistence());
-            result.success();
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
-          }
-        });
+    executeInOrder(app, () -> getFirestoreFromPigeon(app).clearPersistence(), result);
   }
 
   @Override
   public void disableNetwork(
       @NonNull GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
       @NonNull GeneratedAndroidFirebaseFirestore.VoidResult result) {
-    cachedThreadPool.execute(
-        () -> {
-          try {
-            FirebaseFirestore firestore = getFirestoreFromPigeon(app);
-            Tasks.await(firestore.disableNetwork());
-            result.success();
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
-          }
-        });
+    executeInOrder(app, () -> getFirestoreFromPigeon(app).disableNetwork(), result);
   }
 
   @Override
   public void enableNetwork(
       @NonNull GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
       @NonNull GeneratedAndroidFirebaseFirestore.VoidResult result) {
-    cachedThreadPool.execute(
-        () -> {
-          try {
-            FirebaseFirestore firestore = getFirestoreFromPigeon(app);
-            Tasks.await(firestore.enableNetwork());
-            result.success();
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
-          }
-        });
+    executeInOrder(app, () -> getFirestoreFromPigeon(app).enableNetwork(), result);
   }
 
   @Override
   public void terminate(
       @NonNull GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
       @NonNull GeneratedAndroidFirebaseFirestore.VoidResult result) {
-    cachedThreadPool.execute(
+    AtomicReference<FirebaseFirestore> terminated = new AtomicReference<>();
+    executeInOrder(
+        app,
         () -> {
-          try {
-            FirebaseFirestore firestore = getFirestoreFromPigeon(app);
-            Tasks.await(firestore.terminate());
-            destroyCachedFirebaseFirestoreInstanceForKey(firestore);
-            result.success();
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
-          }
-        });
+          FirebaseFirestore firestore = getFirestoreFromPigeon(app);
+          terminated.set(firestore);
+          return firestore.terminate();
+        },
+        ignored -> {
+          destroyCachedFirebaseFirestoreInstanceForKey(terminated.get());
+          result.success();
+        },
+        exception -> ExceptionConverter.sendErrorToFlutter(result, exception));
   }
 
   @Override
   public void waitForPendingWrites(
       @NonNull GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
       @NonNull GeneratedAndroidFirebaseFirestore.VoidResult result) {
-    cachedThreadPool.execute(
-        () -> {
-          try {
-            FirebaseFirestore firestore = getFirestoreFromPigeon(app);
-            Tasks.await(firestore.waitForPendingWrites());
-            result.success();
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
-          }
-        });
+    executeInOrder(app, () -> getFirestoreFromPigeon(app).waitForPendingWrites(), result);
   }
 
   @Override
@@ -677,34 +710,31 @@ public class FlutterFirebaseFirestorePlugin
       @NonNull GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
       @NonNull GeneratedAndroidFirebaseFirestore.DocumentReferenceRequest request,
       @NonNull GeneratedAndroidFirebaseFirestore.VoidResult result) {
-    cachedThreadPool.execute(
+    executeInOrder(
+        app,
         () -> {
-          try {
-            DocumentReference documentReference =
-                getFirestoreFromPigeon(app).document(request.getPath());
+          DocumentReference documentReference =
+              getFirestoreFromPigeon(app).document(request.getPath());
 
-            Map<Object, Object> data = Objects.requireNonNull(request.getData());
+          Map<Object, Object> data = Objects.requireNonNull(request.getData());
 
-            Task<Void> setTask;
+          Task<Void> setTask;
 
-            assert request.getOption() != null;
-            if (request.getOption().getMerge() != null && request.getOption().getMerge()) {
-              setTask = documentReference.set(data, SetOptions.merge());
-            } else if (request.getOption().getMergeFields() != null) {
-              List<List<String>> fieldList =
-                  Objects.requireNonNull(request.getOption().getMergeFields());
-              List<FieldPath> fieldPathList = PigeonParser.parseFieldPath(fieldList);
-              setTask = documentReference.set(data, SetOptions.mergeFieldPaths(fieldPathList));
-            } else {
-              setTask = documentReference.set(data);
-            }
-
-            Tasks.await(setTask);
-            result.success();
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
+          assert request.getOption() != null;
+          if (request.getOption().getMerge() != null && request.getOption().getMerge()) {
+            setTask = documentReference.set(data, SetOptions.merge());
+          } else if (request.getOption().getMergeFields() != null) {
+            List<List<String>> fieldList =
+                Objects.requireNonNull(request.getOption().getMergeFields());
+            List<FieldPath> fieldPathList = PigeonParser.parseFieldPath(fieldList);
+            setTask = documentReference.set(data, SetOptions.mergeFieldPaths(fieldPathList));
+          } else {
+            setTask = documentReference.set(data);
           }
-        });
+
+          return setTask;
+        },
+        result);
   }
 
   @Override
@@ -712,45 +742,41 @@ public class FlutterFirebaseFirestorePlugin
       @NonNull GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
       @NonNull GeneratedAndroidFirebaseFirestore.DocumentReferenceRequest request,
       @NonNull GeneratedAndroidFirebaseFirestore.VoidResult result) {
-    cachedThreadPool.execute(
+    executeInOrder(
+        app,
         () -> {
-          try {
-            DocumentReference documentReference =
-                getFirestoreFromPigeon(app).document(request.getPath());
-            Map<Object, Object> dataWithString = Objects.requireNonNull(request.getData());
+          DocumentReference documentReference =
+              getFirestoreFromPigeon(app).document(request.getPath());
+          Map<Object, Object> dataWithString = Objects.requireNonNull(request.getData());
 
-            Map<FieldPath, Object> data = new HashMap<>();
-            for (Object key : dataWithString.keySet()) {
-              if (key instanceof String) {
-                data.put(FieldPath.of((String) key), dataWithString.get(key));
-              } else if (key instanceof FieldPath) {
-                data.put((FieldPath) key, dataWithString.get(key));
-              } else {
-                throw new IllegalArgumentException(
-                    "Invalid key type in update data. Supported types are String and FieldPath.");
-              }
+          Map<FieldPath, Object> data = new HashMap<>();
+          for (Object key : dataWithString.keySet()) {
+            if (key instanceof String) {
+              data.put(FieldPath.of((String) key), dataWithString.get(key));
+            } else if (key instanceof FieldPath) {
+              data.put((FieldPath) key, dataWithString.get(key));
+            } else {
+              throw new IllegalArgumentException(
+                  "Invalid key type in update data. Supported types are String and FieldPath.");
             }
-
-            // Due to the signature of the function, I extract the first element of the map and
-            // pass the rest of the map as an array of alternating keys and values.
-            FieldPath firstFieldPath = data.keySet().iterator().next();
-            Object firstObject = data.get(firstFieldPath);
-
-            ArrayList<Object> flattenData = new ArrayList<>();
-            for (FieldPath fieldPath : data.keySet()) {
-              if (fieldPath.equals(firstFieldPath)) {
-                continue;
-              }
-              flattenData.add(fieldPath);
-              flattenData.add(data.get(fieldPath));
-            }
-            Tasks.await(
-                documentReference.update(firstFieldPath, firstObject, flattenData.toArray()));
-            result.success();
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
           }
-        });
+
+          // Due to the signature of the function, I extract the first element of the map and
+          // pass the rest of the map as an array of alternating keys and values.
+          FieldPath firstFieldPath = data.keySet().iterator().next();
+          Object firstObject = data.get(firstFieldPath);
+
+          ArrayList<Object> flattenData = new ArrayList<>();
+          for (FieldPath fieldPath : data.keySet()) {
+            if (fieldPath.equals(firstFieldPath)) {
+              continue;
+            }
+            flattenData.add(fieldPath);
+            flattenData.add(data.get(fieldPath));
+          }
+          return documentReference.update(firstFieldPath, firstObject, flattenData.toArray());
+        },
+        result);
   }
 
   @Override
@@ -761,26 +787,22 @@ public class FlutterFirebaseFirestorePlugin
           GeneratedAndroidFirebaseFirestore.Result<
                   GeneratedAndroidFirebaseFirestore.InternalDocumentSnapshot>
               result) {
-    cachedThreadPool.execute(
+    executeInOrder(
+        app,
         () -> {
-          try {
-            assert request.getSource() != null;
-            Source source = PigeonParser.parsePigeonSource(request.getSource());
-            DocumentReference documentReference =
-                getFirestoreFromPigeon(app).document(request.getPath());
-
-            final DocumentSnapshot documentSnapshot = Tasks.await(documentReference.get(source));
-
-            assert request.getServerTimestampBehavior() != null;
-            result.success(
-                PigeonParser.toPigeonDocumentSnapshot(
-                    documentSnapshot,
-                    PigeonParser.parsePigeonServerTimestampBehavior(
-                        request.getServerTimestampBehavior())));
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
-          }
-        });
+          assert request.getSource() != null;
+          Source source = PigeonParser.parsePigeonSource(request.getSource());
+          return getFirestoreFromPigeon(app).document(request.getPath()).get(source);
+        },
+        documentSnapshot -> {
+          assert request.getServerTimestampBehavior() != null;
+          result.success(
+              PigeonParser.toPigeonDocumentSnapshot(
+                  documentSnapshot,
+                  PigeonParser.parsePigeonServerTimestampBehavior(
+                      request.getServerTimestampBehavior())));
+        },
+        exception -> ExceptionConverter.sendErrorToFlutter(result, exception));
   }
 
   @Override
@@ -788,18 +810,8 @@ public class FlutterFirebaseFirestorePlugin
       @NonNull GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
       @NonNull GeneratedAndroidFirebaseFirestore.DocumentReferenceRequest request,
       @NonNull GeneratedAndroidFirebaseFirestore.VoidResult result) {
-    cachedThreadPool.execute(
-        () -> {
-          try {
-            DocumentReference documentReference =
-                getFirestoreFromPigeon(app).document(request.getPath());
-
-            Tasks.await(documentReference.delete());
-            result.success();
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
-          }
-        });
+    executeInOrder(
+        app, () -> getFirestoreFromPigeon(app).document(request.getPath()).delete(), result);
   }
 
   @Override
@@ -813,32 +825,35 @@ public class FlutterFirebaseFirestorePlugin
           GeneratedAndroidFirebaseFirestore.Result<
                   GeneratedAndroidFirebaseFirestore.InternalQuerySnapshot>
               result) {
-    cachedThreadPool.execute(
+    executeInOrder(
+        app,
         () -> {
-          try {
-            Source source = PigeonParser.parsePigeonSource(options.getSource());
-            Query query =
-                PigeonParser.parseQuery(
-                    getFirestoreFromPigeon(app), path, isCollectionGroup, parameters);
+          Source source = PigeonParser.parsePigeonSource(options.getSource());
+          Query query =
+              PigeonParser.parseQuery(
+                  getFirestoreFromPigeon(app), path, isCollectionGroup, parameters);
 
-            if (query == null) {
-              result.error(
-                  new GeneratedAndroidFirebaseFirestore.FlutterError(
-                      "invalid_query",
-                      "An error occurred while parsing query arguments, see native logs for more"
-                          + " information. Please report this issue.",
-                      null));
-              return;
-            }
-            final QuerySnapshot querySnapshot = Tasks.await(query.get(source));
-
-            result.success(
-                PigeonParser.toPigeonQuerySnapshot(
-                    querySnapshot,
-                    PigeonParser.parsePigeonServerTimestampBehavior(
-                        options.getServerTimestampBehavior())));
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
+          if (query == null) {
+            throw new GeneratedAndroidFirebaseFirestore.FlutterError(
+                "invalid_query",
+                "An error occurred while parsing query arguments, see native logs for more"
+                    + " information. Please report this issue.",
+                null);
+          }
+          return query.get(source);
+        },
+        querySnapshot -> {
+          result.success(
+              PigeonParser.toPigeonQuerySnapshot(
+                  querySnapshot,
+                  PigeonParser.parsePigeonServerTimestampBehavior(
+                      options.getServerTimestampBehavior())));
+        },
+        exception -> {
+          if (exception instanceof GeneratedAndroidFirebaseFirestore.FlutterError) {
+            result.error(exception);
+          } else {
+            ExceptionConverter.sendErrorToFlutter(result, exception);
           }
         });
   }
@@ -941,81 +956,76 @@ public class FlutterFirebaseFirestorePlugin
       @NonNull GeneratedAndroidFirebaseFirestore.FirestorePigeonFirebaseApp app,
       @NonNull List<GeneratedAndroidFirebaseFirestore.InternalTransactionCommand> writes,
       @NonNull GeneratedAndroidFirebaseFirestore.VoidResult result) {
-    cachedThreadPool.execute(
+    executeInOrder(
+        app,
         () -> {
-          try {
-            FirebaseFirestore firestore = getFirestoreFromPigeon(app);
-            WriteBatch batch = firestore.batch();
+          FirebaseFirestore firestore = getFirestoreFromPigeon(app);
+          WriteBatch batch = firestore.batch();
 
-            for (GeneratedAndroidFirebaseFirestore.InternalTransactionCommand write : writes) {
-              GeneratedAndroidFirebaseFirestore.InternalTransactionType type =
-                  Objects.requireNonNull(write.getType());
-              String path = Objects.requireNonNull(write.getPath());
-              DocumentReference documentReference = firestore.document(path);
+          for (GeneratedAndroidFirebaseFirestore.InternalTransactionCommand write : writes) {
+            GeneratedAndroidFirebaseFirestore.InternalTransactionType type =
+                Objects.requireNonNull(write.getType());
+            String path = Objects.requireNonNull(write.getPath());
+            DocumentReference documentReference = firestore.document(path);
 
-              switch (type) {
-                case DELETE_TYPE:
-                  batch = batch.delete(documentReference);
+            switch (type) {
+              case DELETE_TYPE:
+                batch = batch.delete(documentReference);
+                break;
+              case UPDATE:
+                {
+                  Map<Object, Object> rawData = Objects.requireNonNull(write.getData());
+                  Map<FieldPath, Object> updateData = new HashMap<>();
+                  for (Object key : rawData.keySet()) {
+                    if (key instanceof String) {
+                      updateData.put(FieldPath.of((String) key), rawData.get(key));
+                    } else if (key instanceof FieldPath) {
+                      updateData.put((FieldPath) key, rawData.get(key));
+                    }
+                  }
+                  FieldPath firstFieldPath = updateData.keySet().iterator().next();
+                  Object firstObject = updateData.get(firstFieldPath);
+                  ArrayList<Object> flattenData = new ArrayList<>();
+                  for (FieldPath fieldPath : updateData.keySet()) {
+                    if (fieldPath.equals(firstFieldPath)) {
+                      continue;
+                    }
+                    flattenData.add(fieldPath);
+                    flattenData.add(updateData.get(fieldPath));
+                  }
+                  batch =
+                      batch.update(
+                          documentReference, firstFieldPath, firstObject, flattenData.toArray());
                   break;
-                case UPDATE:
-                  {
-                    Map<Object, Object> rawData = Objects.requireNonNull(write.getData());
-                    Map<FieldPath, Object> updateData = new HashMap<>();
-                    for (Object key : rawData.keySet()) {
-                      if (key instanceof String) {
-                        updateData.put(FieldPath.of((String) key), rawData.get(key));
-                      } else if (key instanceof FieldPath) {
-                        updateData.put((FieldPath) key, rawData.get(key));
-                      }
-                    }
-                    FieldPath firstFieldPath = updateData.keySet().iterator().next();
-                    Object firstObject = updateData.get(firstFieldPath);
-                    ArrayList<Object> flattenData = new ArrayList<>();
-                    for (FieldPath fieldPath : updateData.keySet()) {
-                      if (fieldPath.equals(firstFieldPath)) {
-                        continue;
-                      }
-                      flattenData.add(fieldPath);
-                      flattenData.add(updateData.get(fieldPath));
-                    }
+                }
+              case SET:
+                {
+                  @SuppressWarnings("unchecked")
+                  Map<String, Object> setData =
+                      (Map<String, Object>) (Map<?, ?>) Objects.requireNonNull(write.getData());
+                  GeneratedAndroidFirebaseFirestore.InternalDocumentOption options =
+                      Objects.requireNonNull(write.getOption());
+
+                  if (options.getMerge() != null && options.getMerge()) {
+                    batch = batch.set(documentReference, setData, SetOptions.merge());
+                  } else if (options.getMergeFields() != null) {
+                    List<FieldPath> fieldPathList =
+                        PigeonParser.parseFieldPath(
+                            Objects.requireNonNull(options.getMergeFields()));
                     batch =
-                        batch.update(
-                            documentReference, firstFieldPath, firstObject, flattenData.toArray());
-                    break;
+                        batch.set(
+                            documentReference, setData, SetOptions.mergeFieldPaths(fieldPathList));
+                  } else {
+                    batch = batch.set(documentReference, setData);
                   }
-                case SET:
-                  {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> setData =
-                        (Map<String, Object>) (Map<?, ?>) Objects.requireNonNull(write.getData());
-                    GeneratedAndroidFirebaseFirestore.InternalDocumentOption options =
-                        Objects.requireNonNull(write.getOption());
-
-                    if (options.getMerge() != null && options.getMerge()) {
-                      batch = batch.set(documentReference, setData, SetOptions.merge());
-                    } else if (options.getMergeFields() != null) {
-                      List<FieldPath> fieldPathList =
-                          PigeonParser.parseFieldPath(
-                              Objects.requireNonNull(options.getMergeFields()));
-                      batch =
-                          batch.set(
-                              documentReference,
-                              setData,
-                              SetOptions.mergeFieldPaths(fieldPathList));
-                    } else {
-                      batch = batch.set(documentReference, setData);
-                    }
-                    break;
-                  }
-              }
+                  break;
+                }
             }
-
-            Tasks.await(batch.commit());
-            result.success();
-          } catch (Exception e) {
-            ExceptionConverter.sendErrorToFlutter(result, e);
           }
-        });
+
+          return batch.commit();
+        },
+        result);
   }
 
   @Override

@@ -1,22 +1,25 @@
 #!/bin/bash
-if [[ $(git ls-files --modified) ]]; then
+set -euo pipefail
+
+modified="$(git ls-files --modified)"
+if [[ -n "$modified" ]]; then
   echo ""
   echo ""
   echo "These files are not formatted correctly:"
-  for f in $(git ls-files --modified); do
+  for f in $modified; do
     echo ""
     echo ""
     echo "-----------------------------------------------------------------"
     echo "$f"
     echo "-----------------------------------------------------------------"
     echo ""
-    git --no-pager diff --unified=0 --minimal $f
+    git --no-pager diff --unified=0 --minimal -- "$f"
     echo ""
     echo "-----------------------------------------------------------------"
     echo ""
     echo ""
   done
-  if [[ $GITHUB_WORKFLOW ]]; then
+  if [[ -n "${GITHUB_WORKFLOW:-}" ]]; then
     git checkout . > /dev/null 2>&1
   fi
   echo ""

@@ -9,7 +9,30 @@ set -euo pipefail
 
 : "${TEST_TARGET:?TEST_TARGET is required}"
 
+# Cached AVD userdata can hold this id signed by another runner's debug keystore.
+uninstall_cached_app() {
+  local gradle="" pkg=""
+  if [ -f android/app/build.gradle ]; then
+    gradle=android/app/build.gradle
+  elif [ -f android/app/build.gradle.kts ]; then
+    gradle=android/app/build.gradle.kts
+  else
+    return 0
+  fi
+  pkg=$(sed -n 's/^[[:space:]]*applicationId *= *"\([^"]*\)".*/\1/p' "$gradle")
+  pkg=${pkg%%$'\n'*}
+  if [ -z "$pkg" ]; then
+    return 0
+  fi
+  if adb -s emulator-5554 uninstall "$pkg"; then
+    echo "Removed cached ${pkg}."
+  else
+    echo "No cached ${pkg} to remove."
+  fi
+}
+
 run_flutter_test() {
+  uninstall_cached_app
   rm -f flutter_test_output.log
   # File redirect, never capture, so a stray child holding the pipe cannot
   # block us. The alarm bounds the known zero-output launch hang well below

@@ -1,3 +1,11 @@
+## 0.5.3
+
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+ - **FEAT**(app_check): support CLI-provisioned debug tokens on Apple and Web ([#18947](https://github.com/firebase/flutterfire/issues/18947)). ([0e5d7621](https://github.com/firebase/flutterfire/commit/0e5d76216c396ce0d3c0dd479519b4feec613e5a))
+ - **FEAT**(app_check): allow Swift Package Manager builds without the reCAPTCHA Enterprise SDK ([#18981](https://github.com/firebase/flutterfire/issues/18981)). ([479a27bb](https://github.com/firebase/flutterfire/commit/479a27bb36a6b0a54b3704c4f6b9eeade4aea7ed))
+ - **FEAT**(firebase_app_check,windows): add custom App Check provider support ([#18576](https://github.com/firebase/flutterfire/issues/18576)). ([4b71d1d8](https://github.com/firebase/flutterfire/commit/4b71d1d8377b116de1987780ff8f616e803d91f1))
+
 ## 0.5.2
 
  - **FIX**(app_check,apple): use the provider passed to activate() on Flutter 3.50 ([#18968](https://github.com/firebase/flutterfire/issues/18968)). ([d0fec9cc](https://github.com/firebase/flutterfire/commit/d0fec9cc817eb9d8e2cf72b543a2460fc3f66e2d))

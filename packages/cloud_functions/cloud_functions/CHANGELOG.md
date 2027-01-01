@@ -1,3 +1,9 @@
+## 7.2.0
+
+ - **FIX**(apple): resolve one Firebase iOS SDK version from firebase_core ([#18987](https://github.com/firebase/flutterfire/issues/18987)). ([3110f179](https://github.com/firebase/flutterfire/commit/3110f1799a1820aa3f2653e443e8a550a4685919))
+ - **FIX**(cloud_functions): keep Apple stream numbers 0 and 1 as JSON numbers ([#18983](https://github.com/firebase/flutterfire/issues/18983)). ([6a80b1b5](https://github.com/firebase/flutterfire/commit/6a80b1b5eea1ea86ba8c7e7bf2a8525cabb77126))
+ - **FEAT**(core): bump Firebase iOS SDK to 13.3.0 ([#19062](https://github.com/firebase/flutterfire/issues/19062)). ([b00891fe](https://github.com/firebase/flutterfire/commit/b00891fedc5ad57317e0a81407069d7865501690))
+
 ## 7.1.0
 
  - **FIX**: pass analyze and format on Flutter 3.50 ([#18950](https://github.com/firebase/flutterfire/issues/18950)). ([e5339880](https://github.com/firebase/flutterfire/commit/e53398808f6d78b293d4ac1455f296b9257a096d))

@@ -1,3 +1,7 @@
+## 0.3.3+5
+
+ - **FEAT**(app_check): support CLI-provisioned debug tokens on Apple and Web ([#18947](https://github.com/firebase/flutterfire/issues/18947)). ([0e5d7621](https://github.com/firebase/flutterfire/commit/0e5d76216c396ce0d3c0dd479519b4feec613e5a))
+
 ## 0.3.2+4
 
  - **FIX**(core,appcheck,web): start when the browser blocks web storage ([#18946](https://github.com/firebase/flutterfire/issues/18946)). ([229e08e8](https://github.com/firebase/flutterfire/commit/229e08e8f0b197c1eef240db73a716d7f948c2a1))
