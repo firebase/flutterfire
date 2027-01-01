@@ -58,6 +58,7 @@ void main() {
       expect(database.refFromURL('$databaseURL/città').key, 'città');
       expect(database.refFromURL('$databaseURL/100%25').key, '100%');
       expect(database.refFromURL('$databaseURL/a%2520b').key, 'a%20b');
+      expect(database.refFromURL('$databaseURL/a+b').key, 'a+b');
       expect(database.refFromURL('$databaseURL/foo/bar').key, 'bar');
     });
 
