@@ -39,19 +39,19 @@ Map<String, String?>? partsFromHttpUrl(String url) {
   assert(url.startsWith('http'));
   // Match the URL as it was given, so that an encoded `#` or `?` in an object
   // name is not mistaken for the end of the path.
-  final parts = _matchHttpUrl(url);
-  if (parts != null) {
-    final path = parts['path'];
-    if (path == null) {
-      return parts;
-    }
-    final decodedPath = _decode(path);
-    return decodedPath == null ? null : {...parts, 'path': decodedPath};
+  var parts = _matchHttpUrl(url);
+  if (parts == null) {
+    // The whole URL may have been encoded, including its separators.
+    final decodedUrl = _decode(url);
+    parts = decodedUrl == null ? null : _matchHttpUrl(decodedUrl);
   }
 
-  // The whole URL may have been encoded, including its separators.
-  final decodedUrl = _decode(url);
-  return decodedUrl == null ? null : _matchHttpUrl(decodedUrl);
+  final path = parts?['path'];
+  if (parts == null || path == null) {
+    return parts;
+  }
+  final decodedPath = _decode(path);
+  return decodedPath == null ? null : {...parts, 'path': decodedPath};
 }
 
 Map<String, String?>? _matchHttpUrl(String url) {

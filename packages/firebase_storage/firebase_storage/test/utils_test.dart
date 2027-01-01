@@ -106,6 +106,15 @@ void main() {
         );
         expect(cloudStorageUrl?['bucket'], 'valid-url.appspot.com');
         expect(cloudStorageUrl?['path'], name);
+
+        // The same URL, encoded once more as a whole.
+        final encodedUrl = partsFromHttpUrl(
+          Uri.encodeComponent(
+            'https://firebasestorage.googleapis.com/v0/b/valid-url.appspot.com/o/$encodedName?alt=media&token=abc',
+          ),
+        );
+        expect(encodedUrl?['bucket'], 'valid-url.appspot.com');
+        expect(encodedUrl?['path'], name);
       }
     });
 
