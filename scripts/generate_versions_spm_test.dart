@@ -9,7 +9,10 @@ import 'generate_versions_spm.dart';
 void main() {
   _pluginDropsItsExactPin();
   _analyticsDropsItsPinWithoutADoubleBlank();
-  _pluginFloorIsTheSdkItWasBuiltAgainst();
+  _pluginFloorStaysWiderThanThePin();
+  _raisedFloorBelowThePinStays();
+  _floorBelowTheConstantRises();
+  _floorAboveThePinIsRejected();
   _pluginFloorFollowsTheNextMajor();
   _blankLinesAwayFromThePinStay();
   _coreKeepsAnExactPin();
@@ -53,10 +56,10 @@ let libraryVersion = "7.1.0"
 
 let package = Package(
   dependencies: [
-    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.2.0"),
+    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.1.1"),
   ],
 )
-''', 'plugin uses the SDK it was generated against as a floor');
+''', 'plugin uses the wide floor instead of the current pin');
   if (rewritten.contains('firebaseSdkVersion') ||
       rewritten.contains('exact:')) {
     _fail('plugin rewrite still carries an exact pin');
@@ -89,24 +92,122 @@ import PackageDescription
 // Set FIREBASE_ANALYTICS_WITHOUT_ADID=true to use FirebaseAnalyticsCore.
 let package = Package(
   dependencies: [
-    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.2.0"),
+    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.1.1"),
   ],
 )
 ''', 'analytics keeps a single blank line where the pin was');
 }
 
-void _pluginFloorIsTheSdkItWasBuiltAgainst() {
+void _pluginFloorStaysWiderThanThePin() {
+  const manifest = '''
+let package = Package(
+  dependencies: [
+    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.1.1"),
+  ],
+)
+''';
   final rewritten = rewritePackageSwiftFirebaseSdkPin(
-    _plugin,
-    sdkVersion: '13.1.1',
+    manifest,
+    sdkVersion: '13.4.0',
     pinExact: false,
   );
   if (!rewritten.contains('from: "13.1.1"') ||
-      rewritten.contains('from: "13.0.0"')) {
-    _fail(
-      'floor should be the SDK the plugin was generated against:\n$rewritten',
-    );
+      rewritten.contains('from: "13.4.0"')) {
+    _fail('minor bump moved the floor up to the pin:\n$rewritten');
   }
+
+  const atPin = '''
+let package = Package(
+  dependencies: [
+    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.3.0"),
+  ],
+)
+''';
+  final kept = rewritePackageSwiftFirebaseSdkPin(
+    atPin,
+    sdkVersion: '13.3.0',
+    pinExact: false,
+  );
+  if (!kept.contains('from: "13.3.0"')) {
+    _fail('a floor equal to the pin was replaced:\n$kept');
+  }
+  const nextMajorAtPin = '''
+let package = Package(
+  dependencies: [
+    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "14.2.0"),
+  ],
+)
+''';
+  final keptNextMajor = rewritePackageSwiftFirebaseSdkPin(
+    nextMajorAtPin,
+    sdkVersion: '14.2.0',
+    pinExact: false,
+  );
+  if (!keptNextMajor.contains('from: "14.2.0"')) {
+    _fail('a floor equal to a later major pin was replaced:\n$keptNextMajor');
+  }
+}
+
+void _raisedFloorBelowThePinStays() {
+  const manifest = '''
+let package = Package(
+  dependencies: [
+    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.2.0"),
+  ],
+)
+''';
+  final rewritten = rewritePackageSwiftFirebaseSdkPin(
+    manifest,
+    sdkVersion: '13.4.0',
+    pinExact: false,
+  );
+  if (!rewritten.contains('from: "13.2.0"')) {
+    _fail('a floor below the pin was replaced:\n$rewritten');
+  }
+}
+
+void _floorBelowTheConstantRises() {
+  const manifest = '''
+let package = Package(
+  dependencies: [
+    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "13.0.0"),
+  ],
+)
+''';
+  final rewritten = rewritePackageSwiftFirebaseSdkPin(
+    manifest,
+    sdkVersion: '13.3.0',
+    pinExact: false,
+  );
+  if (!rewritten.contains('from: "13.1.1"')) {
+    _fail('a floor below the constant was left in place:\n$rewritten');
+  }
+}
+
+void _floorAboveThePinIsRejected() {
+  _expectFloorRejected(from: '13.4.0', sdkVersion: '13.3.0');
+  _expectFloorRejected(from: '14.0.0', sdkVersion: '13.3.0');
+}
+
+void _expectFloorRejected({required String from, required String sdkVersion}) {
+  final manifest =
+      '''
+let package = Package(
+  dependencies: [
+    .package(url: "https://github.com/firebase/firebase-ios-sdk", from: "$from"),
+  ],
+)
+''';
+  try {
+    rewritePackageSwiftFirebaseSdkPin(
+      manifest,
+      sdkVersion: sdkVersion,
+      pinExact: false,
+    );
+  } on FormatException {
+    return;
+  }
+  _fail('floor $from above pin $sdkVersion was rewritten');
 }
 
 void _pluginFloorFollowsTheNextMajor() {
@@ -121,8 +222,17 @@ void _pluginFloorFollowsTheNextMajor() {
     pinExact: false,
   );
   if (!onFourteen.contains('from: "14.0.0"') ||
-      onFourteen.contains('from: "13.2.0"')) {
+      onFourteen.contains('from: "13.1.1"')) {
     _fail('major bump did not move the floor to 14.0.0:\n$onFourteen');
+  }
+  final laterFourteen = rewritePackageSwiftFirebaseSdkPin(
+    onFourteen,
+    sdkVersion: '14.2.0',
+    pinExact: false,
+  );
+  if (!laterFourteen.contains('from: "14.0.0"') ||
+      laterFourteen.contains('from: "14.2.0"')) {
+    _fail('a later 14.x pin moved the floor off 14.0.0:\n$laterFourteen');
   }
 }
 
@@ -153,7 +263,7 @@ void _blankLinesAwayFromThePinStay() {
     _fail('pin removal left the wrong blank line:\n$rewritten');
   }
   if (rewritten.contains('firebaseSdkVersion') ||
-      !rewritten.contains('from: "13.2.0"')) {
+      !rewritten.contains('from: "13.1.1"')) {
     _fail('rewrite did not drop the pin:\n$rewritten');
   }
 }

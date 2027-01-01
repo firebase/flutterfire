@@ -10,3 +10,5 @@
 /// October 2026. Podspecs must keep using the last version that was
 /// published as a pod.
 const String firebaseSpmSdkVersion = '13.3.0';
+
+const String firebaseSpmPluginFromVersion = '13.1.1';
